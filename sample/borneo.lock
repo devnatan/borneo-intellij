@@ -2,8 +2,29 @@ version "1"
 repositories {
     "https://repo1.maven.org/maven2"
 }
+artifact com.google.code.gson:gson:2.11.0 source="https://repo1.maven.org/maven2" path="com/google/code/gson/gson/2.11.0/gson-2.11.0" checksum="57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b" scope=compile depth=0 position="3" {
+    compile com.google.errorprone:error_prone_annotations:2.27.0
+}
+artifact com.google.errorprone:error_prone_annotations:2.27.0 source="https://repo1.maven.org/maven2" path="com/google/errorprone/error_prone_annotations/2.27.0/error_prone_annotations-2.27.0" checksum="24c923372c58e35d0b9f16a028929bb9aedc77521867c274f2bd0735df5ba1f5" scope=compile depth=1 position="3.0"
+artifact com.google.guava:failureaccess:1.0.2 source="https://repo1.maven.org/maven2" path="com/google/guava/failureaccess/1.0.2/failureaccess-1.0.2" checksum="8a8f81cf9b359e3f6dfa691a1e776985c061ef2f223c9b2c80753e1b458e8064" scope=compile depth=1 position="2.0"
+artifact com.google.guava:guava:33.3.1-jre source="https://repo1.maven.org/maven2" path="com/google/guava/guava/33.3.1-jre/guava-33.3.1-jre" checksum="4bf0e2c5af8e4525c96e8fde17a4f7307f97f8478f11c4c8e35a0e3298ae4e90" scope=compile depth=0 position="2" {
+    compile com.google.guava:failureaccess:1.0.2
+    compile com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava
+    compile com.google.j2objc:j2objc-annotations:3.0.0
+    compile org.checkerframework:checker-qual:3.43.0
+    exclude com.google.code.findbugs:jsr305
+    exclude com.google.errorprone:error_prone_annotations
+}
+artifact com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava source="https://repo1.maven.org/maven2" path="com/google/guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava" checksum=b372a037d4230aa57fbeffdef30fd6123f9c0c2db85d0aced00c91b974f33f99 scope=compile depth=1 position="2.1"
+artifact com.google.j2objc:j2objc-annotations:3.0.0 source="https://repo1.maven.org/maven2" path="com/google/j2objc/j2objc-annotations/3.0.0/j2objc-annotations-3.0.0" checksum="88241573467ddca44ffd4d74aa04c2bbfd11bf7c17e0c342c94c9de7a70a7c64" scope=compile depth=1 position="2.5"
 artifact org.apache.commons:commons-lang3:3.17.0 source="https://repo1.maven.org/maven2" path="org/apache/commons/commons-lang3/3.17.0/commons-lang3-3.17.0" checksum="6ee731df5c8e5a2976a1ca023b6bb320ea8d3539fbe64c8a1d5cb765127c33b4" scope=compile depth=0 position="0"
+artifact org.apache.logging.log4j:log4j-api:2.24.1 source="https://repo1.maven.org/maven2" path="org/apache/logging/log4j/log4j-api/2.24.1/log4j-api-2.24.1" checksum="6e77bb229fc8dcaf09038beeb5e9030b22e9e01b51b458b0183ce669ebcc92ef" scope=provided depth=0 position="5"
+artifact org.checkerframework:checker-qual:3.43.0 source="https://repo1.maven.org/maven2" path="org/checkerframework/checker-qual/3.43.0/checker-qual-3.43.0" checksum="3fbc2e98f05854c3df16df9abaa955b91b15b3ecac33623208ed6424640ef0f6" scope=compile depth=1 position="2.3"
 artifact org.jetbrains:annotations:13.0 source="https://repo1.maven.org/maven2" path="org/jetbrains/annotations/13.0/annotations-13.0" checksum=ace2a10dc8e2d5fd34925ecac03e4988b2c0f851650c94b8cef49ba1bd111478 scope=compile depth=1 position="1.0"
 artifact org.jetbrains.kotlin:kotlin-stdlib:2.0.21 source="https://repo1.maven.org/maven2" path="org/jetbrains/kotlin/kotlin-stdlib/2.0.21/kotlin-stdlib-2.0.21" checksum=f31cc53f105a7e48c093683bbd5437561d1233920513774b470805641bedbc09 scope=compile depth=0 position="1" {
     compile org.jetbrains:annotations:13.0
+}
+artifact org.slf4j:slf4j-api:2.0.16 source="https://repo1.maven.org/maven2" path="org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16" checksum=a12578dde1ba00bd9b816d388a0b879928d00bab3c83c240f7013bf4196c579a scope=runtime depth=1 position="4.0"
+artifact org.slf4j:slf4j-simple:2.0.16 source="https://repo1.maven.org/maven2" path="org/slf4j/slf4j-simple/2.0.16/slf4j-simple-2.0.16" checksum=effc32018658bea09d1e08c7d1060ccad46c086960f583d07dd7ffe9c1172a47 scope=runtime depth=0 position="4" {
+    compile org.slf4j:slf4j-api:2.0.16
 }
