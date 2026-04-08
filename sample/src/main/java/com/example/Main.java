@@ -1,5 +1,15 @@
 package com.example;
 
+import org.bukkit.plugin.java.JavaPlugin;
+
+class Peido extends JavaPlugin {
+
+    @Override
+    public void onEnable() {
+        getLogger().info("Ligou");
+    }
+}
+
 public class Main {
 
     public static void main(String[] args) {

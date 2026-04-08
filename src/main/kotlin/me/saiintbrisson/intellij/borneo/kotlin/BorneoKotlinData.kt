@@ -12,6 +12,9 @@ data class BorneoKotlinData(
     val javaRelease: String? = null,
 ) : Serializable {
     companion object {
+        private const val serialVersionUID = 1L
+
+        @JvmField
         val KEY = Key.create(BorneoKotlinData::class.java, ProjectKeys.MODULE.processingWeight + 1)
     }
 }
