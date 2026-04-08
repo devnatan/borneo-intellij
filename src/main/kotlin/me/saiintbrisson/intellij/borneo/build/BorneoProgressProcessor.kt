@@ -1,10 +1,14 @@
 package me.saiintbrisson.intellij.borneo.build
 
+import com.intellij.build.events.EventResult
+import com.intellij.build.events.impl.FinishEventImpl
+import com.intellij.build.events.impl.ProgressBuildEventImpl
+import com.intellij.build.events.impl.StartEventImpl
+import com.intellij.build.events.impl.SuccessResultImpl
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskId
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskNotificationEvent
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskNotificationListener
-import com.intellij.openapi.progress.ProgressIndicator
-import com.intellij.openapi.progress.ProgressManager
+import com.intellij.openapi.externalSystem.model.task.event.ExternalSystemBuildEvent
 import java.io.BufferedReader
 
 class BorneoProgressProcessor(
@@ -12,15 +16,11 @@ class BorneoProgressProcessor(
     private val listener: ExternalSystemTaskNotificationListener,
 ) {
     private val activeTasks = mutableMapOf<String, String>()
-    private val phaseCounters = mutableMapOf<String, PhaseProgress>()
-    private var totalCompleted = 0
-    private var totalStarted = 0
-
-    private val indicator: ProgressIndicator?
-        get() = ProgressManager.getGlobalProgressIndicator()
+    private val activePhases = mutableMapOf<String, PhaseProgress>()
+    private var totalCompleted = 0L
+    private var totalStarted = 0L
 
     fun processStream(reader: BufferedReader) {
-        indicator?.isIndeterminate = true
         reader.forEachLine { line ->
             val event = BorneoEvent.parse(line.trim())
             if (event != null) {
@@ -47,13 +47,21 @@ class BorneoProgressProcessor(
         val key = event.key ?: return
         val msg = event.msg ?: key
         activeTasks[key] = msg
-
-        val phase = phaseOf(key)
-        val counter = phaseCounters.getOrPut(phase) { PhaseProgress(phase) }
-        counter.started++
         totalStarted++
 
-        updateProgress(counter, msg)
+        val phaseName = phaseOf(key)
+        val phase = activePhases.getOrPut(phaseName) {
+            // Emit a start event for the new phase
+            emitBuildEvent(StartEventImpl(phaseName, id, now(), phaseName))
+            PhaseProgress(phaseName)
+        }
+        phase.started++
+
+        // Emit progress for the phase
+        emitBuildEvent(ProgressBuildEventImpl(
+            key, phaseName, now(), msg, phase.completed, phase.started, "items"
+        ))
+
         listener.onTaskOutput(id, "  ▸ $msg\n", true)
     }
 
@@ -61,8 +69,6 @@ class BorneoProgressProcessor(
         val key = event.key ?: return
         val msg = event.msg ?: return
         activeTasks[key] = msg
-
-        indicator?.text2 = msg
         listener.onStatusChange(ExternalSystemTaskNotificationEvent(id, msg))
     }
 
@@ -70,13 +76,25 @@ class BorneoProgressProcessor(
         val key = event.key ?: return
         val msg = event.msg
         activeTasks.remove(key)
+        totalCompleted++
 
-        val phase = phaseOf(key)
-        val counter = phaseCounters[phase]
-        if (counter != null) {
-            counter.completed++
-            totalCompleted++
-            updateProgress(counter, msg ?: key)
+        val phaseName = phaseOf(key)
+        val phase = activePhases[phaseName]
+        if (phase != null) {
+            phase.completed++
+
+            // Update progress for the phase
+            emitBuildEvent(ProgressBuildEventImpl(
+                key, phaseName, now(), msg ?: key, phase.completed, phase.started, "items"
+            ))
+
+            // If all tasks in phase are done, finish the phase
+            if (phase.completed >= phase.started && activeTasks.keys.none { phaseOf(it) == phaseName }) {
+                emitBuildEvent(FinishEventImpl(
+                    phaseName, id, now(), phaseName, SuccessResultImpl()
+                ))
+                activePhases.remove(phaseName)
+            }
         }
 
         if (msg != null) {
@@ -86,8 +104,6 @@ class BorneoProgressProcessor(
 
     private fun handleLog(event: BorneoEvent) {
         val msg = event.msg ?: return
-        indicator?.text = msg
-        indicator?.text2 = ""
         listener.onStatusChange(ExternalSystemTaskNotificationEvent(id, msg))
         listener.onTaskOutput(id, "$msg\n", true)
     }
@@ -97,35 +113,24 @@ class BorneoProgressProcessor(
         listener.onTaskOutput(id, "FATAL: $msg\n", false)
     }
 
-    private fun updateProgress(counter: PhaseProgress, currentTask: String) {
-        val ind = indicator ?: return
-
-        // Switch to determinate once we have started tasks
-        if (totalStarted > 0) {
-            ind.isIndeterminate = false
-            ind.fraction = totalCompleted.toDouble() / totalStarted.toDouble()
-        }
-
-        ind.text = "${counter.phase} (${counter.completed}/${counter.started})"
-        ind.text2 = currentTask
-
-        val progress = counter.progressText()
-        listener.onStatusChange(ExternalSystemTaskNotificationEvent(id, "$progress $currentTask"))
+    private fun emitBuildEvent(buildEvent: com.intellij.build.events.BuildEvent) {
+        listener.onStatusChange(ExternalSystemBuildEvent(id, buildEvent))
     }
+
+    private fun now() = System.currentTimeMillis()
 
     private fun phaseOf(key: String): String {
         return when {
-            key.startsWith("resolve:") -> "Resolving"
-            key.startsWith("dl:") -> "Downloading"
-            key == "javac" || key == "kotlinc" -> "Compiling"
+            key.startsWith("resolve:") -> "Resolving dependencies"
+            key.startsWith("dl:") -> "Downloading artifacts"
+            key == "javac" -> "Compiling Java"
+            key == "kotlinc" -> "Compiling Kotlin"
             key == "compile-tests" -> "Compiling tests"
             key == "package" -> "Packaging"
-            key == "shadow" -> "Bundling"
+            key == "shadow" -> "Bundling shadow JAR"
             else -> "Processing"
         }
     }
 
-    private data class PhaseProgress(val phase: String, var started: Int = 0, var completed: Int = 0) {
-        fun progressText(): String = "[$phase $completed/$started]"
-    }
+    private data class PhaseProgress(val phase: String, var started: Long = 0, var completed: Long = 0)
 }
