@@ -72,7 +72,7 @@ class BorneoDependencyAnnotator : ExternalAnnotator<List<DepLineInfo>, List<DepL
         // Parse lock file for resolved artifacts
         val lockFile = LockFileParser.parseFile(File(projectPath, BorneoConstants.LOCK_FILE))
         val resolvedCoords = lockFile?.artifacts?.map { it.coordinates }?.toSet() ?: emptySet()
-        val cacheDir = File(projectPath, BorneoConstants.CACHE_DIR)
+        val cacheDir = File(projectPath, BorneoConstants.LIBRARIES_DIR)
 
         // Find dependency lines in the text
         val lines = text.lines()

@@ -37,9 +37,9 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
 
         val manifest = ManifestParser.parseFile(manifestFile)
 
-        // Run borneo build to ensure dependencies are resolved and downloaded
+        // Run borneo sync to resolve dependencies and update lock file
         if (!isPreviewMode) {
-            runBorneoBuild(id, projectPath, settings, listener)
+            runBorneoSync(id, projectPath, settings, listener)
         }
 
         // Create ProjectData
@@ -104,7 +104,7 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         }
 
         // Resolve dependencies from lock file (includes transitives)
-        val cacheDir = File(projectPath, BorneoConstants.CACHE_DIR)
+        val cacheDir = File(projectPath, BorneoConstants.LIBRARIES_DIR)
         val lockFile = LockFileParser.parseFile(File(projectPath, BorneoConstants.LOCK_FILE))
 
         if (lockFile != null) {
@@ -130,7 +130,7 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         return projectNode
     }
 
-    private fun runBorneoBuild(
+    private fun runBorneoSync(
         id: ExternalSystemTaskId,
         projectPath: String,
         settings: BorneoExecutionSettings?,
@@ -139,9 +139,9 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         val executable = settings?.borneoExecutable ?: "borneo"
         val project = id.findProject() ?: return
 
-        listener.onTaskOutput(id, "Running: $executable --format json build\n\n", true)
+        listener.onTaskOutput(id, "Running: $executable --format json sync\n\n", true)
 
-        val task = me.saiintbrisson.intellij.borneo.build.BorneoPreImportTask(project, projectPath, executable)
+        val task = me.saiintbrisson.intellij.borneo.build.BorneoPreImportTask(project, projectPath, executable, "sync")
         val exitCode = task.run()
 
         // Replay output to sync console
@@ -162,9 +162,9 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         }
 
         if (exitCode != 0) {
-            listener.onTaskOutput(id, "\nBorneo build exited with code $exitCode\n", false)
+            listener.onTaskOutput(id, "\nBorneo sync exited with code $exitCode\n", false)
         } else {
-            listener.onTaskOutput(id, "\nBuild completed successfully\n", true)
+            listener.onTaskOutput(id, "\nSync completed successfully\n", true)
         }
     }
 
@@ -182,7 +182,7 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
 
         val libraryData = LibraryData(BorneoConstants.SYSTEM_ID, coords)
 
-        // Borneo stores JARs as: build/cache/<groupId>-<artifactId>-<version>.jar
+        // Borneo stores JARs as: build/libraries/<groupId>-<artifactId>-<version>.jar
         val jarFileName = "$groupId-$artifactId-$version.jar"
         val jarFile = File(cacheDir, jarFileName)
         if (jarFile.exists()) {

@@ -8,5 +8,5 @@ object BorneoConstants {
     const val MANIFEST_FILE = "borneo.kdl"
     const val LOCK_FILE = "borneo.lock"
     const val BUILD_DIR = "build"
-    const val CACHE_DIR = "build/cache"
+    const val LIBRARIES_DIR = "build/libraries"
 }

@@ -14,6 +14,7 @@ class BorneoPreImportTask(
     private val project: Project,
     private val projectPath: String,
     private val executable: String,
+    private val command: String = "sync",
 ) {
     private val exitCodeRef = AtomicReference<Int>(null)
     private val outputLines = mutableListOf<String>()
@@ -21,13 +22,13 @@ class BorneoPreImportTask(
     fun run(): Int {
         val latch = CountDownLatch(1)
 
-        ProgressManager.getInstance().run(object : Task.Backgroundable(project, "Borneo Build", true) {
+        ProgressManager.getInstance().run(object : Task.Backgroundable(project, "Borneo ${command.replaceFirstChar { it.uppercase() }}", true) {
             override fun run(indicator: ProgressIndicator) {
                 indicator.isIndeterminate = true
                 indicator.text = "Borneo: starting build..."
 
                 try {
-                    val process = ProcessBuilder(executable, "--format", "json", "build")
+                    val process = ProcessBuilder(executable, "--format", "json", command)
                         .directory(File(projectPath))
                         .redirectErrorStream(true)
                         .start()
