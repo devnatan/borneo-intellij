@@ -23,10 +23,10 @@ class BorneoSyncService(private val project: Project) {
         val viewManager = project.getService(BuildViewManager::class.java)
 
         val descriptor = DefaultBuildDescriptor(
-            buildId, "Borneo Sync", projectPath, System.currentTimeMillis()
+            buildId, "Borneo", projectPath, System.currentTimeMillis()
         )
 
-        viewManager.onEvent(buildId, StartBuildEventImpl(descriptor, "Borneo: syncing..."))
+        viewManager.onEvent(buildId, StartBuildEventImpl(descriptor, "Syncing..."))
 
         Thread {
             var success = false
@@ -105,7 +105,7 @@ class BorneoSyncService(private val project: Project) {
                     if (phase.completed >= phase.started) {
                         viewManager.onEvent(buildId, FinishEventImpl(
                             phaseName, buildId, System.currentTimeMillis(),
-                            "$phaseName — done", SuccessResultImpl()
+                            phaseName, SuccessResultImpl()
                         ))
                         phases.remove(phaseName)
                     }
