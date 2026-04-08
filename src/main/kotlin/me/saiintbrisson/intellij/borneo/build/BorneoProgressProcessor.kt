@@ -3,6 +3,8 @@ package me.saiintbrisson.intellij.borneo.build
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskId
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskNotificationEvent
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskNotificationListener
+import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.progress.ProgressManager
 import java.io.BufferedReader
 
 class BorneoProgressProcessor(
@@ -11,8 +13,14 @@ class BorneoProgressProcessor(
 ) {
     private val activeTasks = mutableMapOf<String, String>()
     private val phaseCounters = mutableMapOf<String, PhaseProgress>()
+    private var totalCompleted = 0
+    private var totalStarted = 0
+
+    private val indicator: ProgressIndicator?
+        get() = ProgressManager.getGlobalProgressIndicator()
 
     fun processStream(reader: BufferedReader) {
+        indicator?.isIndeterminate = true
         reader.forEachLine { line ->
             val event = BorneoEvent.parse(line.trim())
             if (event != null) {
@@ -43,9 +51,9 @@ class BorneoProgressProcessor(
         val phase = phaseOf(key)
         val counter = phaseCounters.getOrPut(phase) { PhaseProgress(phase) }
         counter.started++
+        totalStarted++
 
-        val progress = counter.progressText()
-        listener.onStatusChange(ExternalSystemTaskNotificationEvent(id, "$progress $msg"))
+        updateProgress(counter, msg)
         listener.onTaskOutput(id, "  ▸ $msg\n", true)
     }
 
@@ -53,6 +61,8 @@ class BorneoProgressProcessor(
         val key = event.key ?: return
         val msg = event.msg ?: return
         activeTasks[key] = msg
+
+        indicator?.text2 = msg
         listener.onStatusChange(ExternalSystemTaskNotificationEvent(id, msg))
     }
 
@@ -65,9 +75,8 @@ class BorneoProgressProcessor(
         val counter = phaseCounters[phase]
         if (counter != null) {
             counter.completed++
-            val progress = counter.progressText()
-            val display = msg ?: key
-            listener.onStatusChange(ExternalSystemTaskNotificationEvent(id, "$progress $display"))
+            totalCompleted++
+            updateProgress(counter, msg ?: key)
         }
 
         if (msg != null) {
@@ -77,6 +86,8 @@ class BorneoProgressProcessor(
 
     private fun handleLog(event: BorneoEvent) {
         val msg = event.msg ?: return
+        indicator?.text = msg
+        indicator?.text2 = ""
         listener.onStatusChange(ExternalSystemTaskNotificationEvent(id, msg))
         listener.onTaskOutput(id, "$msg\n", true)
     }
@@ -84,6 +95,22 @@ class BorneoProgressProcessor(
     private fun handleFatal(event: BorneoEvent) {
         val msg = event.msg ?: return
         listener.onTaskOutput(id, "FATAL: $msg\n", false)
+    }
+
+    private fun updateProgress(counter: PhaseProgress, currentTask: String) {
+        val ind = indicator ?: return
+
+        // Switch to determinate once we have started tasks
+        if (totalStarted > 0) {
+            ind.isIndeterminate = false
+            ind.fraction = totalCompleted.toDouble() / totalStarted.toDouble()
+        }
+
+        ind.text = "${counter.phase} (${counter.completed}/${counter.started})"
+        ind.text2 = currentTask
+
+        val progress = counter.progressText()
+        listener.onStatusChange(ExternalSystemTaskNotificationEvent(id, "$progress $currentTask"))
     }
 
     private fun phaseOf(key: String): String {
