@@ -1,5 +1,6 @@
 .gradle/
 /build/
+sample/build/
 src/main/gen/
 .idea/
 *.iml
