@@ -1,10 +1,13 @@
 package me.saiintbrisson.intellij.borneo.build
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.externalSystem.importing.ImportSpecBuilder
+import com.intellij.openapi.externalSystem.service.project.ExternalProjectRefreshCallback
 import com.intellij.openapi.externalSystem.util.ExternalSystemUtil
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.VFileContentChangeEvent
@@ -49,12 +52,32 @@ class BorneoSyncService(private val project: Project) : Disposable {
     }
 
     fun sync(projectPath: String) {
+        // Refresh VFS first so IntelliJ sees newly downloaded JARs from borneo sync
+        refreshBuildDir(projectPath)
+
         ExternalSystemUtil.refreshProject(
             projectPath,
             ImportSpecBuilder(project, BorneoConstants.SYSTEM_ID)
                 .forceWhenUptodate(true)
                 .activateBuildToolWindowOnStart()
+                .callback(object : ExternalProjectRefreshCallback {
+                    override fun onSuccess(externalProject: com.intellij.openapi.externalSystem.model.DataNode<com.intellij.openapi.externalSystem.model.project.ProjectData>?) {
+                        refreshBuildDir(projectPath)
+                    }
+                })
         )
+    }
+
+    private fun refreshBuildDir(projectPath: String) {
+        ApplicationManager.getApplication().invokeAndWait {
+            val lfs = LocalFileSystem.getInstance()
+            val buildDir = lfs.findFileByPath("$projectPath/${BorneoConstants.BUILD_DIR}")
+            if (buildDir != null) {
+                buildDir.refresh(false, true)
+            } else {
+                lfs.refreshAndFindFileByPath("$projectPath/${BorneoConstants.BUILD_DIR}")
+            }
+        }
     }
 
     override fun dispose() {}
