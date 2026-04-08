@@ -1,0 +1,9 @@
+.gradle/
+build/
+src/main/gen/
+.idea/
+*.iml
+out/
+.intellijPlatform/
+.kotlin/
+.claude/
