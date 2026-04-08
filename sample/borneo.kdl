@@ -4,7 +4,7 @@ version "1.0.0"
 
 entry "com.example.MainKt" // optional
 
-// kotlin "2.0.20"
+kotlin "2.0.20"
 
 repositories {
     "https://repo.papermc.io/repository/maven-public" checksum-policy="warn"
@@ -12,8 +12,8 @@ repositories {
 }
 
 dependencies {
-    // compile "org.apache.commons:commons-lang3:3.17.0"
-    compile "org.jetbrains.kotlin:kotlin-stdlib:2.0.21"
+    compile "org.apache.commons:commons-lang3:3.17.0"
+    // compile "org.jetbrains.kotlin:kotlin-stdlib:2.0.21"
     compile "com.google.guava:guava:33.3.1-jre" {
         exclude "com.google.code.findbugs:jsr305"
         exclude "com.google.errorprone:error_prone_annotations"
@@ -23,7 +23,7 @@ dependencies {
 
     runtime "org.slf4j:slf4j-simple:2.0.16"
     provided "org.apache.logging.log4j:log4j-api:2.24.1"
-    provided "io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT"
+    // provided "io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT"
 }
 
 build {

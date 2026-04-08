@@ -4,6 +4,7 @@ import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.options.BoundConfigurable
 import com.intellij.openapi.project.Project
 import com.intellij.ui.dsl.builder.AlignX
+import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
 
@@ -23,17 +24,9 @@ class BorneoConfigurable(private val project: Project) : BoundConfigurable("Born
         }
         row {
             checkBox("Auto-reload project on borneo.kdl changes")
-                .applyToComponent {
-                    isSelected = autoReload
-                    addActionListener { autoReload = isSelected }
-                }
-                .comment("When enabled, the project will automatically re-sync when borneo.kdl or borneo.lock changes.")
+                .bindSelected(::autoReload)
+                .comment("When enabled, the project will automatically re-sync when borneo.kdl changes.")
         }
-    }
-
-    override fun isModified(): Boolean {
-        val ps = projectSettings() ?: return executable != "borneo" || autoReload
-        return executable != ps.borneoExecutable || autoReload != ps.autoReload
     }
 
     override fun reset() {
