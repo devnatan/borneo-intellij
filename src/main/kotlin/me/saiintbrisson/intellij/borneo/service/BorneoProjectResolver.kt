@@ -137,25 +137,34 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         listener: ExternalSystemTaskNotificationListener
     ) {
         val executable = settings?.borneoExecutable ?: "borneo"
-        try {
-            listener.onTaskOutput(id, "Running: $executable --format json build\n\n", true)
+        val project = id.findProject() ?: return
 
-            val process = ProcessBuilder(executable, "--format", "json", "build")
-                .directory(File(projectPath))
-                .redirectErrorStream(true)
-                .start()
+        listener.onTaskOutput(id, "Running: $executable --format json build\n\n", true)
 
-            val processor = me.saiintbrisson.intellij.borneo.build.BorneoProgressProcessor(id, listener)
-            processor.processStream(process.inputStream.bufferedReader())
+        val task = me.saiintbrisson.intellij.borneo.build.BorneoPreImportTask(project, projectPath, executable)
+        val exitCode = task.run()
 
-            val exitCode = process.waitFor()
-            if (exitCode != 0) {
-                listener.onTaskOutput(id, "\nBorneo build exited with code $exitCode\n", false)
-            } else {
-                listener.onTaskOutput(id, "\nBuild completed successfully\n", true)
+        // Replay output to sync console
+        val processor = me.saiintbrisson.intellij.borneo.build.BorneoProgressProcessor(id, listener)
+        for (line in task.getOutputLines()) {
+            val event = me.saiintbrisson.intellij.borneo.build.BorneoEvent.parse(line.trim())
+            if (event != null) {
+                // Re-emit as console output only (progress already shown via indicator)
+                when (event.event) {
+                    "begin" -> event.msg?.let { listener.onTaskOutput(id, "  ▸ $it\n", true) }
+                    "end" -> event.msg?.let { listener.onTaskOutput(id, "  ✓ $it\n", true) }
+                    "log" -> event.msg?.let { listener.onTaskOutput(id, "$it\n", true) }
+                    "fatal" -> event.msg?.let { listener.onTaskOutput(id, "FATAL: $it\n", false) }
+                    "stdout" -> event.data?.let { listener.onTaskOutput(id, it, true) }
+                    "stderr" -> event.data?.let { listener.onTaskOutput(id, it, false) }
+                }
             }
-        } catch (e: Exception) {
-            listener.onTaskOutput(id, "Failed to run borneo: ${e.message}\n", false)
+        }
+
+        if (exitCode != 0) {
+            listener.onTaskOutput(id, "\nBorneo build exited with code $exitCode\n", false)
+        } else {
+            listener.onTaskOutput(id, "\nBuild completed successfully\n", true)
         }
     }
 
