@@ -22,6 +22,10 @@ artifact com.google.j2objc:j2objc-annotations:3.0.0 source="https://repo1.maven.
 artifact org.apache.commons:commons-lang3:3.17.0 source="https://repo1.maven.org/maven2" path="org/apache/commons/commons-lang3/3.17.0/commons-lang3-3.17.0" checksum="6ee731df5c8e5a2976a1ca023b6bb320ea8d3539fbe64c8a1d5cb765127c33b4" scope=compile depth=0 position="0"
 artifact org.apache.logging.log4j:log4j-api:2.24.1 source="https://repo1.maven.org/maven2" path="org/apache/logging/log4j/log4j-api/2.24.1/log4j-api-2.24.1" checksum="6e77bb229fc8dcaf09038beeb5e9030b22e9e01b51b458b0183ce669ebcc92ef" scope=provided depth=0 position="5"
 artifact org.checkerframework:checker-qual:3.43.0 source="https://repo1.maven.org/maven2" path="org/checkerframework/checker-qual/3.43.0/checker-qual-3.43.0" checksum="3fbc2e98f05854c3df16df9abaa955b91b15b3ecac33623208ed6424640ef0f6" scope=compile depth=1 position="2.3"
+artifact org.jetbrains:annotations:13.0 source="https://repo1.maven.org/maven2" path="org/jetbrains/annotations/13.0/annotations-13.0" checksum=ace2a10dc8e2d5fd34925ecac03e4988b2c0f851650c94b8cef49ba1bd111478 scope=compile depth=1 position="1.0"
+artifact org.jetbrains.kotlin:kotlin-stdlib:2.0.21 source="https://repo1.maven.org/maven2" path="org/jetbrains/kotlin/kotlin-stdlib/2.0.21/kotlin-stdlib-2.0.21" checksum=f31cc53f105a7e48c093683bbd5437561d1233920513774b470805641bedbc09 scope=compile depth=0 position="1" {
+    compile org.jetbrains:annotations:13.0
+}
 artifact org.slf4j:slf4j-api:2.0.16 source="https://repo1.maven.org/maven2" path="org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16" checksum=a12578dde1ba00bd9b816d388a0b879928d00bab3c83c240f7013bf4196c579a scope=runtime depth=1 position="4.0"
 artifact org.slf4j:slf4j-simple:2.0.16 source="https://repo1.maven.org/maven2" path="org/slf4j/slf4j-simple/2.0.16/slf4j-simple-2.0.16" checksum=effc32018658bea09d1e08c7d1060ccad46c086960f583d07dd7ffe9c1172a47 scope=runtime depth=0 position="4" {
     compile org.slf4j:slf4j-api:2.0.16
