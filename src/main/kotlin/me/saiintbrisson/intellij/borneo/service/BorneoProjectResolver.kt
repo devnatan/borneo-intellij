@@ -148,38 +148,45 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
             process.inputStream.bufferedReader().forEachLine { line ->
                 val event = me.saiintbrisson.intellij.borneo.build.BorneoEvent.parse(line.trim())
                     ?: return@forEachLine
-                renderSyncEvent(id, listener, event, phases)
+                handleSyncEvent(id, listener, event, phases)
             }
 
             val exitCode = process.waitFor()
             if (exitCode != 0) {
-                listener.onTaskOutput(id, "\n✗ Borneo sync failed (exit code $exitCode)\n", false)
-            } else {
-                listener.onTaskOutput(id, "\n✓ Sync completed\n", true)
+                listener.onTaskOutput(id, "Borneo sync failed (exit code $exitCode)\n", false)
             }
         } catch (e: Exception) {
-            listener.onTaskOutput(id, "✗ Failed to run borneo: ${e.message}\n", false)
+            listener.onTaskOutput(id, "Failed to run borneo: ${e.message}\n", false)
         }
     }
 
-    private fun renderSyncEvent(
+    private fun handleSyncEvent(
         id: ExternalSystemTaskId,
         listener: ExternalSystemTaskNotificationListener,
         event: me.saiintbrisson.intellij.borneo.build.BorneoEvent,
         phases: MutableMap<String, SyncPhase>
     ) {
+        val now = System.currentTimeMillis()
         when (event.event) {
             "begin" -> {
                 val key = event.key ?: return
                 val msg = event.msg ?: key
                 val phaseName = phaseNameOf(key)
                 val phase = phases.getOrPut(phaseName) {
-                    listener.onTaskOutput(id, "\n$phaseName\n", true)
+                    emit(id, listener, com.intellij.build.events.impl.StartEventImpl(phaseName, null, now, phaseName))
                     SyncPhase()
                 }
                 phase.started++
-                val label = msg.removePrefix("downloading ").removePrefix("resolving ")
-                listener.onTaskOutput(id, "  ▸ $label\n", true)
+
+                if (isGroupPhase(key)) {
+                    val label = msg.removePrefix("downloading ").removePrefix("resolving ")
+                    emit(id, listener, com.intellij.build.events.impl.StartEventImpl(label, phaseName, now, label))
+                    phase.childLabels[key] = label
+                }
+
+                emit(id, listener, com.intellij.build.events.impl.ProgressBuildEventImpl(
+                    phaseName, null, now, msg, phase.completed, phase.started, "items"
+                ))
             }
             "end" -> {
                 val key = event.key ?: return
@@ -188,18 +195,44 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
                 val phase = phases[phaseName] ?: return
                 phase.completed++
 
+                if (isGroupPhase(key)) {
+                    val label = phase.childLabels[key]
+                        ?: msg?.removePrefix("downloading ")?.removePrefix("resolving ") ?: key
+                    emit(id, listener, com.intellij.build.events.impl.FinishEventImpl(
+                        label, phaseName, now, label, com.intellij.build.events.impl.SuccessResultImpl()
+                    ))
+                }
+
+                emit(id, listener, com.intellij.build.events.impl.ProgressBuildEventImpl(
+                    phaseName, null, now, msg ?: phaseName, phase.completed, phase.started, "items"
+                ))
+
                 if (phase.completed >= phase.started) {
-                    val summary = msg ?: "$phaseName done"
-                    listener.onTaskOutput(id, "  ✓ $summary (${phase.completed} items)\n", true)
+                    emit(id, listener, com.intellij.build.events.impl.FinishEventImpl(
+                        phaseName, null, now, phaseName, com.intellij.build.events.impl.SuccessResultImpl()
+                    ))
                     phases.remove(phaseName)
                 }
             }
             "log" -> listener.onTaskOutput(id, "${event.msg}\n", true)
-            "fatal" -> listener.onTaskOutput(id, "✗ ${event.msg}\n", false)
+            "fatal" -> listener.onTaskOutput(id, "FATAL: ${event.msg}\n", false)
             "stdout" -> event.data?.let { listener.onTaskOutput(id, it, true) }
             "stderr" -> event.data?.let { listener.onTaskOutput(id, it, false) }
         }
     }
+
+    private fun emit(
+        id: ExternalSystemTaskId,
+        listener: ExternalSystemTaskNotificationListener,
+        buildEvent: com.intellij.build.events.BuildEvent
+    ) {
+        listener.onStatusChange(
+            com.intellij.openapi.externalSystem.model.task.event.ExternalSystemBuildEvent(id, buildEvent)
+        )
+    }
+
+    private fun isGroupPhase(key: String): Boolean =
+        key.startsWith("resolve:") || key.startsWith("dl:")
 
     private fun phaseNameOf(key: String): String = when {
         key.startsWith("resolve:") -> "Resolving dependencies"
@@ -213,7 +246,11 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         else -> key
     }
 
-    private class SyncPhase(var started: Long = 0, var completed: Long = 0)
+    private class SyncPhase(
+        var started: Long = 0,
+        var completed: Long = 0,
+        val childLabels: MutableMap<String, String> = mutableMapOf(),
+    )
 
     private fun addMavenDependency(
         moduleNode: DataNode<ModuleData>,
