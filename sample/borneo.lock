@@ -1,0 +1,9 @@
+version "1"
+repositories {
+    "https://repo1.maven.org/maven2"
+}
+artifact org.apache.commons:commons-lang3:3.17.0 source="https://repo1.maven.org/maven2" path="org/apache/commons/commons-lang3/3.17.0/commons-lang3-3.17.0" checksum="6ee731df5c8e5a2976a1ca023b6bb320ea8d3539fbe64c8a1d5cb765127c33b4" scope=compile depth=0 position="0"
+artifact org.jetbrains:annotations:13.0 source="https://repo1.maven.org/maven2" path="org/jetbrains/annotations/13.0/annotations-13.0" checksum=ace2a10dc8e2d5fd34925ecac03e4988b2c0f851650c94b8cef49ba1bd111478 scope=compile depth=1 position="1.0"
+artifact org.jetbrains.kotlin:kotlin-stdlib:2.0.21 source="https://repo1.maven.org/maven2" path="org/jetbrains/kotlin/kotlin-stdlib/2.0.21/kotlin-stdlib-2.0.21" checksum=f31cc53f105a7e48c093683bbd5437561d1233920513774b470805641bedbc09 scope=compile depth=0 position="1" {
+    compile org.jetbrains:annotations:13.0
+}

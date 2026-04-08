@@ -1,0 +1,16 @@
+group "com.example"
+artifact "my-app"
+version "1.0.0"
+
+entry "com.example.MainKt" // optional
+
+kotlin "2.0.20"
+
+dependencies {
+    compile "org.apache.commons:commons-lang3:3.17.0"
+    compile "org.jetbrains.kotlin:kotlin-stdlib:2.0.21"
+}
+
+build {
+    shadow
+}
