@@ -41,6 +41,15 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
             if (!syncOk) {
                 listener.onTaskOutput(id, "Skipping project model update due to sync failure\n", false)
             }
+            // Refresh VFS so IntelliJ sees newly downloaded JARs
+            val buildDir = com.intellij.openapi.vfs.LocalFileSystem.getInstance()
+                .findFileByPath("$projectPath/${BorneoConstants.BUILD_DIR}")
+            if (buildDir != null) {
+                buildDir.refresh(false, true)
+            } else {
+                com.intellij.openapi.vfs.LocalFileSystem.getInstance()
+                    .refreshAndFindFileByPath("$projectPath/${BorneoConstants.BUILD_DIR}")
+            }
         }
 
         val manifest = ManifestParser.parseFile(manifestFile)
