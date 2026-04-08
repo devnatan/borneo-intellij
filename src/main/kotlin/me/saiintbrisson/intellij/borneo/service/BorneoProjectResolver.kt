@@ -43,12 +43,13 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
 
         // Create ModuleData
         val moduleId = "${manifest.group}:${manifest.artifact}"
+        val ideaModulesDir = "$projectPath/.idea/modules"
         val moduleData = ModuleData(
             moduleId,
             BorneoConstants.SYSTEM_ID,
             StdModuleTypes.JAVA.id,
             manifest.artifact,
-            projectPath,
+            ideaModulesDir,
             projectPath
         )
 
