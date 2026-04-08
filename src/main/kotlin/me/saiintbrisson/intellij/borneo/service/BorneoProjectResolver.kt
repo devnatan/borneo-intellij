@@ -35,7 +35,7 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         val manifestFile = File(projectPath, BorneoConstants.MANIFEST_FILE)
         if (!manifestFile.exists()) return null
 
-        // Run borneo sync to resolve dependencies
+        // Run borneo sync (in-process, so BuildEvents reach the Sync tab)
         if (!isPreviewMode) {
             runBorneoSync(id, projectPath, settings, listener)
         }
@@ -144,78 +144,11 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
                 .redirectErrorStream(true)
                 .start()
 
-            val phases = mutableMapOf<String, PhaseState>()
-            val reader = process.inputStream.bufferedReader()
-
-            reader.forEachLine { line ->
+            val phases = mutableMapOf<String, SyncPhaseState>()
+            process.inputStream.bufferedReader().forEachLine { line ->
                 val event = me.saiintbrisson.intellij.borneo.build.BorneoEvent.parse(line.trim())
                     ?: return@forEachLine
-
-                when (event.event) {
-                    "begin" -> {
-                        val key = event.key ?: return@forEachLine
-                        val msg = event.msg ?: key
-                        val phaseInfo = phaseOf(key)
-                        val phase = phases.getOrPut(phaseInfo.name) {
-                            emitBuildEvent(id, listener, com.intellij.build.events.impl.StartEventImpl(
-                                phaseInfo.name, id, System.currentTimeMillis(), phaseInfo.name
-                            ))
-                            PhaseState()
-                        }
-                        phase.started++
-
-                        if (phaseInfo.showChildren) {
-                            val label = displayName(key, msg)
-                            emitBuildEvent(id, listener, com.intellij.build.events.impl.StartEventImpl(
-                                label, phaseInfo.name, System.currentTimeMillis(), label
-                            ))
-                            phase.childLabels[key] = label
-                        }
-
-                        emitBuildEvent(id, listener, com.intellij.build.events.impl.ProgressBuildEventImpl(
-                            phaseInfo.name, id, System.currentTimeMillis(),
-                            msg, phase.completed, phase.started, "items"
-                        ))
-                    }
-                    "end" -> {
-                        val key = event.key ?: return@forEachLine
-                        val msg = event.msg
-                        val phaseInfo = phaseOf(key)
-                        val phase = phases[phaseInfo.name] ?: return@forEachLine
-                        phase.completed++
-
-                        if (phaseInfo.showChildren) {
-                            val label = phase.childLabels[key] ?: displayName(key, msg ?: key)
-                            emitBuildEvent(id, listener, com.intellij.build.events.impl.FinishEventImpl(
-                                label, phaseInfo.name, System.currentTimeMillis(),
-                                label, com.intellij.build.events.impl.SuccessResultImpl()
-                            ))
-                        }
-
-                        emitBuildEvent(id, listener, com.intellij.build.events.impl.ProgressBuildEventImpl(
-                            phaseInfo.name, id, System.currentTimeMillis(),
-                            msg ?: phaseInfo.name, phase.completed, phase.started, "items"
-                        ))
-
-                        if (phase.completed >= phase.started) {
-                            emitBuildEvent(id, listener, com.intellij.build.events.impl.FinishEventImpl(
-                                phaseInfo.name, id, System.currentTimeMillis(),
-                                phaseInfo.name, com.intellij.build.events.impl.SuccessResultImpl()
-                            ))
-                            phases.remove(phaseInfo.name)
-                        }
-                    }
-                    "log" -> {
-                        val msg = event.msg ?: return@forEachLine
-                        listener.onTaskOutput(id, "$msg\n", true)
-                    }
-                    "fatal" -> {
-                        val msg = event.msg ?: return@forEachLine
-                        listener.onTaskOutput(id, "FATAL: $msg\n", false)
-                    }
-                    "stdout" -> event.data?.let { listener.onTaskOutput(id, it, true) }
-                    "stderr" -> event.data?.let { listener.onTaskOutput(id, it, false) }
-                }
+                processSyncEvent(id, listener, event, phases)
             }
 
             val exitCode = process.waitFor()
@@ -227,7 +160,75 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         }
     }
 
-    private fun emitBuildEvent(
+    private fun processSyncEvent(
+        id: ExternalSystemTaskId,
+        listener: ExternalSystemTaskNotificationListener,
+        event: me.saiintbrisson.intellij.borneo.build.BorneoEvent,
+        phases: MutableMap<String, SyncPhaseState>
+    ) {
+        when (event.event) {
+            "begin" -> {
+                val key = event.key ?: return
+                val msg = event.msg ?: key
+                val info = phaseOf(key)
+                val phase = phases.getOrPut(info.name) {
+                    emit(id, listener, com.intellij.build.events.impl.StartEventImpl(
+                        info.name, id, System.currentTimeMillis(), info.name
+                    ))
+                    SyncPhaseState()
+                }
+                phase.started++
+
+                if (info.showChildren) {
+                    val label = msg.removePrefix("downloading ").removePrefix("resolving ")
+                    emit(id, listener, com.intellij.build.events.impl.StartEventImpl(
+                        label, info.name, System.currentTimeMillis(), label
+                    ))
+                    phase.childLabels[key] = label
+                }
+
+                emit(id, listener, com.intellij.build.events.impl.ProgressBuildEventImpl(
+                    info.name, id, System.currentTimeMillis(),
+                    msg, phase.completed, phase.started, "items"
+                ))
+            }
+            "end" -> {
+                val key = event.key ?: return
+                val msg = event.msg
+                val info = phaseOf(key)
+                val phase = phases[info.name] ?: return
+                phase.completed++
+
+                if (info.showChildren) {
+                    val label = phase.childLabels[key]
+                        ?: (msg?.removePrefix("downloading ")?.removePrefix("resolving ") ?: key)
+                    emit(id, listener, com.intellij.build.events.impl.FinishEventImpl(
+                        label, info.name, System.currentTimeMillis(),
+                        label, com.intellij.build.events.impl.SuccessResultImpl()
+                    ))
+                }
+
+                emit(id, listener, com.intellij.build.events.impl.ProgressBuildEventImpl(
+                    info.name, id, System.currentTimeMillis(),
+                    msg ?: info.name, phase.completed, phase.started, "items"
+                ))
+
+                if (phase.completed >= phase.started) {
+                    emit(id, listener, com.intellij.build.events.impl.FinishEventImpl(
+                        info.name, id, System.currentTimeMillis(),
+                        info.name, com.intellij.build.events.impl.SuccessResultImpl()
+                    ))
+                    phases.remove(info.name)
+                }
+            }
+            "log" -> listener.onTaskOutput(id, "${event.msg}\n", true)
+            "fatal" -> listener.onTaskOutput(id, "FATAL: ${event.msg}\n", false)
+            "stdout" -> event.data?.let { listener.onTaskOutput(id, it, true) }
+            "stderr" -> event.data?.let { listener.onTaskOutput(id, it, false) }
+        }
+    }
+
+    private fun emit(
         id: ExternalSystemTaskId,
         listener: ExternalSystemTaskNotificationListener,
         buildEvent: com.intellij.build.events.BuildEvent
@@ -237,25 +238,21 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         )
     }
 
-    private data class PhaseInfo(val name: String, val showChildren: Boolean)
+    private data class SyncPhaseInfo(val name: String, val showChildren: Boolean)
 
-    private fun phaseOf(key: String): PhaseInfo = when {
-        key.startsWith("resolve:") -> PhaseInfo("Resolving dependencies", true)
-        key.startsWith("dl:") -> PhaseInfo("Downloading artifacts", true)
-        key == "javac" -> PhaseInfo("Compiling Java", false)
-        key == "kotlinc" -> PhaseInfo("Compiling Kotlin", false)
-        key == "compile-tests" -> PhaseInfo("Compiling tests", false)
-        key == "package" -> PhaseInfo("Packaging", false)
-        key == "shadow" -> PhaseInfo("Bundling shadow JAR", false)
-        key == "kotlin" -> PhaseInfo("Downloading Kotlin", false)
-        else -> PhaseInfo(key, false)
+    private fun phaseOf(key: String): SyncPhaseInfo = when {
+        key.startsWith("resolve:") -> SyncPhaseInfo("Resolving dependencies", true)
+        key.startsWith("dl:") -> SyncPhaseInfo("Downloading artifacts", true)
+        key == "javac" -> SyncPhaseInfo("Compiling Java", false)
+        key == "kotlinc" -> SyncPhaseInfo("Compiling Kotlin", false)
+        key == "compile-tests" -> SyncPhaseInfo("Compiling tests", false)
+        key == "package" -> SyncPhaseInfo("Packaging", false)
+        key == "shadow" -> SyncPhaseInfo("Bundling shadow JAR", false)
+        key == "kotlin" -> SyncPhaseInfo("Downloading Kotlin", false)
+        else -> SyncPhaseInfo(key, false)
     }
 
-    private fun displayName(key: String, msg: String): String {
-        return msg.removePrefix("downloading ").removePrefix("resolving ")
-    }
-
-    private class PhaseState(
+    private class SyncPhaseState(
         var started: Long = 0,
         var completed: Long = 0,
         val childLabels: MutableMap<String, String> = mutableMapOf(),

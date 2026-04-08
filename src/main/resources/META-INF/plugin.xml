@@ -14,6 +14,10 @@
     <depends optional="true" config-file="borneo-kotlin.xml">org.jetbrains.kotlin</depends>
 
     <extensions defaultExtensionNs="com.intellij">
+        <registryKey key="external.system.in.process.mode.BORNEO"
+                     defaultValue="true"
+                     description="Run Borneo resolver in-process for build event support in Sync tab"
+                     restartRequired="false"/>
         <fileType
                 name="Borneo"
                 implementationClass="me.saiintbrisson.intellij.borneo.BorneoFileType"
