@@ -52,6 +52,7 @@ class BorneoSyncService(private val project: Project) {
                         projectPath,
                         ImportSpecBuilder(project, BorneoConstants.SYSTEM_ID)
                             .forceWhenUptodate(true)
+                            .dontReportRefreshErrors()
                             .dontNavigateToError()
                     )
                 }
@@ -90,11 +91,11 @@ class BorneoSyncService(private val project: Project) {
                     phase.started++
 
                     if (phaseInfo.showChildren) {
-                        // Show individual item as child of phase
                         val childLabel = displayName(key, msg)
                         viewManager.onEvent(buildId, StartEventImpl(
-                            key, phaseInfo.name, System.currentTimeMillis(), childLabel
+                            childLabel, phaseInfo.name, System.currentTimeMillis(), childLabel
                         ))
+                        phase.childLabels[key] = childLabel
                     }
 
                     viewManager.onEvent(buildId, ProgressBuildEventImpl(
@@ -111,9 +112,9 @@ class BorneoSyncService(private val project: Project) {
                     phase.completed++
 
                     if (phaseInfo.showChildren) {
-                        val childLabel = displayName(key, msg ?: key)
+                        val childLabel = phase.childLabels[key] ?: displayName(key, msg ?: key)
                         viewManager.onEvent(buildId, FinishEventImpl(
-                            key, phaseInfo.name, System.currentTimeMillis(),
+                            childLabel, phaseInfo.name, System.currentTimeMillis(),
                             childLabel, SuccessResultImpl()
                         ))
                     }
@@ -181,5 +182,9 @@ class BorneoSyncService(private val project: Project) {
         else -> PhaseInfo(key, showChildren = false)
     }
 
-    private class PhaseState(var started: Long = 0, var completed: Long = 0)
+    private class PhaseState(
+        var started: Long = 0,
+        var completed: Long = 0,
+        val childLabels: MutableMap<String, String> = mutableMapOf(),
+    )
 }
