@@ -138,31 +138,21 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
     ) {
         val executable = settings?.borneoExecutable ?: "borneo"
         try {
-            listener.onTaskOutput(id, "Running: $executable build\n", true)
+            listener.onTaskOutput(id, "Running: $executable --format json build\n\n", true)
 
-            val process = ProcessBuilder(executable, "build")
+            val process = ProcessBuilder(executable, "--format", "json", "build")
                 .directory(File(projectPath))
+                .redirectErrorStream(true)
                 .start()
 
-            val stdoutThread = Thread {
-                process.inputStream.bufferedReader().forEachLine { line ->
-                    listener.onTaskOutput(id, line + "\n", true)
-                }
-            }
-            val stderrThread = Thread {
-                process.errorStream.bufferedReader().forEachLine { line ->
-                    listener.onTaskOutput(id, line + "\n", false)
-                }
-            }
-            stdoutThread.start()
-            stderrThread.start()
+            val processor = me.saiintbrisson.intellij.borneo.build.BorneoProgressProcessor(id, listener)
+            processor.processStream(process.inputStream.bufferedReader())
 
             val exitCode = process.waitFor()
-            stdoutThread.join()
-            stderrThread.join()
-
             if (exitCode != 0) {
-                listener.onTaskOutput(id, "Borneo build exited with code $exitCode\n", false)
+                listener.onTaskOutput(id, "\nBorneo build exited with code $exitCode\n", false)
+            } else {
+                listener.onTaskOutput(id, "\nBuild completed successfully\n", true)
             }
         } catch (e: Exception) {
             listener.onTaskOutput(id, "Failed to run borneo: ${e.message}\n", false)
