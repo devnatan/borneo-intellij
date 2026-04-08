@@ -173,20 +173,18 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
                 val msg = event.msg ?: key
                 val phaseName = phaseNameOf(key)
                 val phase = phases.getOrPut(phaseName) {
-                    emit(id, listener, com.intellij.build.events.impl.StartEventImpl(phaseName, null, now, phaseName))
-                    SyncPhase()
+                    emitStart(id, listener, phaseName, null, phaseName, now)
+                    SyncPhase(startTime = now)
                 }
                 phase.started++
 
                 if (isGroupPhase(key)) {
                     val label = msg.removePrefix("downloading ").removePrefix("resolving ")
-                    emit(id, listener, com.intellij.build.events.impl.StartEventImpl(label, phaseName, now, label))
+                    emitStart(id, listener, key, phaseName, label, now)
                     phase.childLabels[key] = label
                 }
 
-                emit(id, listener, com.intellij.build.events.impl.ProgressBuildEventImpl(
-                    phaseName, null, now, msg, phase.completed, phase.started, "items"
-                ))
+                emitProgress(id, listener, phaseName, null, msg, phase.completed, phase.started, now)
             }
             "end" -> {
                 val key = event.key ?: return
@@ -198,19 +196,13 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
                 if (isGroupPhase(key)) {
                     val label = phase.childLabels[key]
                         ?: msg?.removePrefix("downloading ")?.removePrefix("resolving ") ?: key
-                    emit(id, listener, com.intellij.build.events.impl.FinishEventImpl(
-                        label, phaseName, now, label, com.intellij.build.events.impl.SuccessResultImpl()
-                    ))
+                    emitFinish(id, listener, key, phaseName, label, phase.startTime, now)
                 }
 
-                emit(id, listener, com.intellij.build.events.impl.ProgressBuildEventImpl(
-                    phaseName, null, now, msg ?: phaseName, phase.completed, phase.started, "items"
-                ))
+                emitProgress(id, listener, phaseName, null, msg ?: phaseName, phase.completed, phase.started, now)
 
                 if (phase.completed >= phase.started) {
-                    emit(id, listener, com.intellij.build.events.impl.FinishEventImpl(
-                        phaseName, null, now, phaseName, com.intellij.build.events.impl.SuccessResultImpl()
-                    ))
+                    emitFinish(id, listener, phaseName, null, phaseName, phase.startTime, now)
                     phases.remove(phaseName)
                 }
             }
@@ -221,13 +213,39 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         }
     }
 
-    private fun emit(
-        id: ExternalSystemTaskId,
-        listener: ExternalSystemTaskNotificationListener,
-        buildEvent: com.intellij.build.events.BuildEvent
+    private fun emitStart(
+        id: ExternalSystemTaskId, listener: ExternalSystemTaskNotificationListener,
+        eventId: String, parentId: String?, displayName: String, time: Long
     ) {
+        val descriptor = com.intellij.openapi.externalSystem.model.task.event.OperationDescriptor(displayName, time)
+        val event = com.intellij.openapi.externalSystem.model.task.event.ExternalSystemStartEvent(eventId, parentId, descriptor)
         listener.onStatusChange(
-            com.intellij.openapi.externalSystem.model.task.event.ExternalSystemBuildEvent(id, buildEvent)
+            com.intellij.openapi.externalSystem.model.task.event.ExternalSystemTaskExecutionEvent(id, event)
+        )
+    }
+
+    private fun emitFinish(
+        id: ExternalSystemTaskId, listener: ExternalSystemTaskNotificationListener,
+        eventId: String, parentId: String?, displayName: String, startTime: Long, endTime: Long
+    ) {
+        val descriptor = com.intellij.openapi.externalSystem.model.task.event.OperationDescriptor(displayName, startTime)
+        val result = com.intellij.openapi.externalSystem.model.task.event.SuccessResult(startTime, endTime, false)
+        val event = com.intellij.openapi.externalSystem.model.task.event.ExternalSystemFinishEvent(eventId, parentId, descriptor, result)
+        listener.onStatusChange(
+            com.intellij.openapi.externalSystem.model.task.event.ExternalSystemTaskExecutionEvent(id, event)
+        )
+    }
+
+    private fun emitProgress(
+        id: ExternalSystemTaskId, listener: ExternalSystemTaskNotificationListener,
+        eventId: String, parentId: String?, displayName: String, progress: Long, total: Long, time: Long
+    ) {
+        val descriptor = com.intellij.openapi.externalSystem.model.task.event.OperationDescriptor(displayName, time)
+        val event = com.intellij.openapi.externalSystem.model.task.event.ExternalSystemStatusEvent(
+            eventId, parentId, descriptor, progress, total, "items"
+        )
+        listener.onStatusChange(
+            com.intellij.openapi.externalSystem.model.task.event.ExternalSystemTaskExecutionEvent(id, event)
         )
     }
 
@@ -249,6 +267,7 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
     private class SyncPhase(
         var started: Long = 0,
         var completed: Long = 0,
+        var startTime: Long = System.currentTimeMillis(),
         val childLabels: MutableMap<String, String> = mutableMapOf(),
     )
 
