@@ -1,5 +1,6 @@
 package me.saiintbrisson.intellij.borneo
 
+import com.intellij.openapi.externalSystem.ExternalSystemAutoImportAware
 import com.intellij.openapi.externalSystem.ExternalSystemManager
 import com.intellij.openapi.externalSystem.model.ProjectSystemId
 import com.intellij.openapi.externalSystem.service.project.ExternalSystemProjectResolver
@@ -16,8 +17,9 @@ import me.saiintbrisson.intellij.borneo.settings.BorneoLocalSettings
 import me.saiintbrisson.intellij.borneo.settings.BorneoProjectSettings
 import me.saiintbrisson.intellij.borneo.settings.BorneoSettings
 import me.saiintbrisson.intellij.borneo.settings.BorneoSettingsListener
+import java.io.File
 
-class BorneoManager : ExternalSystemManager<
+class BorneoManager : ExternalSystemAutoImportAware, ExternalSystemManager<
     BorneoProjectSettings,
     BorneoSettingsListener,
     BorneoSettings,
@@ -52,4 +54,21 @@ class BorneoManager : ExternalSystemManager<
             .withFileFilter { it.name == BorneoConstants.MANIFEST_FILE }
 
     override fun enhanceRemoteProcessing(parameters: SimpleJavaParameters) {}
+
+    // ExternalSystemAutoImportAware — always report borneo.kdl so the
+    // framework knows which files belong to the project. Auto-reload
+    // on save is handled separately by BorneoSyncService's VFS listener.
+    override fun getAffectedExternalProjectPath(changedFileOrDirPath: String, project: Project): String? {
+        val file = File(changedFileOrDirPath)
+        if (file.name == BorneoConstants.MANIFEST_FILE) {
+            return file.parentFile?.absolutePath
+        }
+        return null
+    }
+
+    override fun getAffectedExternalProjectFiles(projectPath: String?, project: Project): MutableList<File> {
+        if (projectPath == null) return mutableListOf()
+        val manifest = File(projectPath, BorneoConstants.MANIFEST_FILE)
+        return if (manifest.exists()) mutableListOf(manifest) else mutableListOf()
+    }
 }
