@@ -1,0 +1,79 @@
+<idea-plugin>
+    <id>me.saiintbrisson.intellij.borneo</id>
+    <name>Borneo</name>
+    <vendor>saiintbrisson</vendor>
+
+    <description><![CDATA[
+        Support for the <a href="https://github.com/saiintbrisson/borneo">Borneo</a> build tool.
+        <br/>
+        Integrates Borneo projects with IntelliJ IDEA — dependency resolution, source root configuration, and build tool support.
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.java</depends>
+    <depends optional="true" config-file="borneo-kotlin.xml">org.jetbrains.kotlin</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType
+                name="Borneo"
+                implementationClass="me.saiintbrisson.intellij.borneo.BorneoFileType"
+                fieldName="INSTANCE"
+                language="Borneo"
+                fileNames="borneo.kdl"/>
+
+        <lang.parserDefinition
+                language="Borneo"
+                implementationClass="me.saiintbrisson.intellij.borneo.BorneoParserDefinition"/>
+
+        <externalAnnotator
+                language="Borneo"
+                implementationClass="me.saiintbrisson.intellij.borneo.annotator.BorneoDependencyAnnotator"/>
+
+        <externalSystemManager
+                implementation="me.saiintbrisson.intellij.borneo.BorneoManager"/>
+
+        <projectService
+                serviceInterface="me.saiintbrisson.intellij.borneo.settings.BorneoSettings"
+                serviceImplementation="me.saiintbrisson.intellij.borneo.settings.BorneoSettings"/>
+
+        <projectService
+                serviceInterface="me.saiintbrisson.intellij.borneo.settings.BorneoLocalSettings"
+                serviceImplementation="me.saiintbrisson.intellij.borneo.settings.BorneoLocalSettings"/>
+
+        <projectConfigurable
+                instance="me.saiintbrisson.intellij.borneo.settings.BorneoConfigurable"
+                id="borneo.settings"
+                displayName="Borneo"
+                groupId="build.tools"/>
+
+        <externalSystemUnlinkedProjectAware
+                implementation="me.saiintbrisson.intellij.borneo.sync.BorneoUnlinkedProjectAware"/>
+
+        <configurationType
+                implementation="me.saiintbrisson.intellij.borneo.run.BorneoRunConfigurationType"/>
+
+        <stepsBeforeRunProvider
+                implementation="me.saiintbrisson.intellij.borneo.run.BorneoBuildBeforeRunTaskProvider"/>
+
+        <runConfigurationProducer
+                implementation="me.saiintbrisson.intellij.borneo.run.BorneoRunProducer"
+                order="first"/>
+        <runConfigurationProducer
+                implementation="me.saiintbrisson.intellij.borneo.run.BorneoBuildProducer"
+                order="first"/>
+        <runConfigurationProducer
+                implementation="me.saiintbrisson.intellij.borneo.run.BorneoTestProducer"
+                order="first"/>
+        <runConfigurationProducer
+                implementation="me.saiintbrisson.intellij.borneo.run.BorneoMainMethodProducer"
+                order="first"/>
+    </extensions>
+
+    <actions>
+        <action id="Borneo.Resync"
+                class="me.saiintbrisson.intellij.borneo.action.BorneoResyncAction">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>
