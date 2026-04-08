@@ -5,9 +5,8 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
-import com.intellij.openapi.externalSystem.importing.ImportSpecBuilder
-import com.intellij.openapi.externalSystem.util.ExternalSystemUtil
 import me.saiintbrisson.intellij.borneo.BorneoConstants
+import me.saiintbrisson.intellij.borneo.build.BorneoSyncService
 
 class BorneoResyncAction : AnAction(
     "Borneo: Reload Project",
@@ -19,12 +18,7 @@ class BorneoResyncAction : AnAction(
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
         val basePath = project.basePath ?: return
-
-        ExternalSystemUtil.refreshProject(
-            basePath,
-            ImportSpecBuilder(project, BorneoConstants.SYSTEM_ID)
-                .forceWhenUptodate(true)
-        )
+        project.getService(BorneoSyncService::class.java).sync(basePath)
     }
 
     override fun update(e: AnActionEvent) {

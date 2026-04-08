@@ -50,6 +50,10 @@ class BorneoUnlinkedProjectAware : ExternalSystemUnlinkedProjectAware {
         projectSettings.externalProjectPath = externalProjectPath
         settings.linkProject(projectSettings)
         log.info("Linked Borneo project at: $externalProjectPath")
+
+        // Run sync with BuildView, then refresh the project model
+        project.getService(me.saiintbrisson.intellij.borneo.build.BorneoSyncService::class.java)
+            .sync(externalProjectPath)
     }
 
     private fun normalizePath(path: String): String {

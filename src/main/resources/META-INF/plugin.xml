@@ -40,6 +40,9 @@
                 serviceInterface="me.saiintbrisson.intellij.borneo.settings.BorneoLocalSettings"
                 serviceImplementation="me.saiintbrisson.intellij.borneo.settings.BorneoLocalSettings"/>
 
+        <projectService
+                serviceImplementation="me.saiintbrisson.intellij.borneo.build.BorneoSyncService"/>
+
         <projectConfigurable
                 instance="me.saiintbrisson.intellij.borneo.settings.BorneoConfigurable"
                 id="borneo.settings"

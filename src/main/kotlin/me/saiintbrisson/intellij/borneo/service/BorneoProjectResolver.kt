@@ -37,11 +37,6 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
 
         val manifest = ManifestParser.parseFile(manifestFile)
 
-        // Run borneo sync to resolve dependencies and update lock file
-        if (!isPreviewMode) {
-            runBorneoSync(id, projectPath, settings, listener)
-        }
-
         // Create ProjectData
         val projectData = ProjectData(BorneoConstants.SYSTEM_ID, manifest.artifact, projectPath, projectPath)
         val projectNode = DataNode(ProjectKeys.PROJECT, projectData, null)
@@ -128,35 +123,6 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         }
 
         return projectNode
-    }
-
-    private fun runBorneoSync(
-        id: ExternalSystemTaskId,
-        projectPath: String,
-        settings: BorneoExecutionSettings?,
-        listener: ExternalSystemTaskNotificationListener
-    ) {
-        val executable = settings?.borneoExecutable ?: "borneo"
-        try {
-            listener.onTaskOutput(id, "Running: $executable --format json sync\n\n", true)
-
-            val process = ProcessBuilder(executable, "--format", "json", "sync")
-                .directory(File(projectPath))
-                .redirectErrorStream(true)
-                .start()
-
-            val processor = me.saiintbrisson.intellij.borneo.build.BorneoProgressProcessor(id, listener)
-            processor.processStream(process.inputStream.bufferedReader())
-
-            val exitCode = process.waitFor()
-            if (exitCode != 0) {
-                listener.onTaskOutput(id, "\nBorneo sync exited with code $exitCode\n", false)
-            } else {
-                listener.onTaskOutput(id, "\nSync completed successfully\n", true)
-            }
-        } catch (e: Exception) {
-            listener.onTaskOutput(id, "Failed to run borneo: ${e.message}\n", false)
-        }
     }
 
     private fun addMavenDependency(
