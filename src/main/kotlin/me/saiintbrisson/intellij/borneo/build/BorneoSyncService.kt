@@ -84,20 +84,32 @@ class BorneoSyncService(private val project: Project) {
                     }
                     phase.started++
 
+                    // Create a child node for this individual task under the phase
+                    viewManager.onEvent(buildId, StartEventImpl(
+                        key, phaseName, System.currentTimeMillis(), msg
+                    ))
+
                     viewManager.onEvent(buildId, ProgressBuildEventImpl(
-                        buildId, buildId, System.currentTimeMillis(),
-                        "$phaseName (${phase.completed}/${phase.started}): $msg",
+                        phaseName, buildId, System.currentTimeMillis(),
+                        "$phaseName (${phase.completed}/${phase.started})",
                         phase.completed, phase.started, "items"
                     ))
                 }
                 "end" -> {
                     val key = event.key ?: return@forEachLine
+                    val msg = event.msg
                     val phaseName = phaseOf(key)
                     val phase = phases[phaseName] ?: return@forEachLine
                     phase.completed++
 
+                    // Finish the individual task node
+                    viewManager.onEvent(buildId, FinishEventImpl(
+                        key, phaseName, System.currentTimeMillis(),
+                        msg ?: key, SuccessResultImpl()
+                    ))
+
                     viewManager.onEvent(buildId, ProgressBuildEventImpl(
-                        buildId, buildId, System.currentTimeMillis(),
+                        phaseName, buildId, System.currentTimeMillis(),
                         "$phaseName (${phase.completed}/${phase.started})",
                         phase.completed, phase.started, "items"
                     ))
