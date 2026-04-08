@@ -144,119 +144,76 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
                 .redirectErrorStream(true)
                 .start()
 
-            val phases = mutableMapOf<String, SyncPhaseState>()
+            val phases = mutableMapOf<String, SyncPhase>()
             process.inputStream.bufferedReader().forEachLine { line ->
                 val event = me.saiintbrisson.intellij.borneo.build.BorneoEvent.parse(line.trim())
                     ?: return@forEachLine
-                processSyncEvent(id, listener, event, phases)
+                renderSyncEvent(id, listener, event, phases)
             }
 
             val exitCode = process.waitFor()
             if (exitCode != 0) {
-                listener.onTaskOutput(id, "Borneo sync exited with code $exitCode\n", false)
+                listener.onTaskOutput(id, "\n✗ Borneo sync failed (exit code $exitCode)\n", false)
+            } else {
+                listener.onTaskOutput(id, "\n✓ Sync completed\n", true)
             }
         } catch (e: Exception) {
-            listener.onTaskOutput(id, "Failed to run borneo: ${e.message}\n", false)
+            listener.onTaskOutput(id, "✗ Failed to run borneo: ${e.message}\n", false)
         }
     }
 
-    private fun processSyncEvent(
+    private fun renderSyncEvent(
         id: ExternalSystemTaskId,
         listener: ExternalSystemTaskNotificationListener,
         event: me.saiintbrisson.intellij.borneo.build.BorneoEvent,
-        phases: MutableMap<String, SyncPhaseState>
+        phases: MutableMap<String, SyncPhase>
     ) {
         when (event.event) {
             "begin" -> {
                 val key = event.key ?: return
                 val msg = event.msg ?: key
-                val info = phaseOf(key)
-                val phase = phases.getOrPut(info.name) {
-                    emit(id, listener, com.intellij.build.events.impl.StartEventImpl(
-                        info.name, id, System.currentTimeMillis(), info.name
-                    ))
-                    SyncPhaseState()
+                val phaseName = phaseNameOf(key)
+                val phase = phases.getOrPut(phaseName) {
+                    listener.onTaskOutput(id, "\n$phaseName\n", true)
+                    SyncPhase()
                 }
                 phase.started++
-
-                if (info.showChildren) {
-                    val label = msg.removePrefix("downloading ").removePrefix("resolving ")
-                    emit(id, listener, com.intellij.build.events.impl.StartEventImpl(
-                        label, info.name, System.currentTimeMillis(), label
-                    ))
-                    phase.childLabels[key] = label
-                }
-
-                emit(id, listener, com.intellij.build.events.impl.ProgressBuildEventImpl(
-                    info.name, id, System.currentTimeMillis(),
-                    msg, phase.completed, phase.started, "items"
-                ))
+                val label = msg.removePrefix("downloading ").removePrefix("resolving ")
+                listener.onTaskOutput(id, "  ▸ $label\n", true)
             }
             "end" -> {
                 val key = event.key ?: return
                 val msg = event.msg
-                val info = phaseOf(key)
-                val phase = phases[info.name] ?: return
+                val phaseName = phaseNameOf(key)
+                val phase = phases[phaseName] ?: return
                 phase.completed++
 
-                if (info.showChildren) {
-                    val label = phase.childLabels[key]
-                        ?: (msg?.removePrefix("downloading ")?.removePrefix("resolving ") ?: key)
-                    emit(id, listener, com.intellij.build.events.impl.FinishEventImpl(
-                        label, info.name, System.currentTimeMillis(),
-                        label, com.intellij.build.events.impl.SuccessResultImpl()
-                    ))
-                }
-
-                emit(id, listener, com.intellij.build.events.impl.ProgressBuildEventImpl(
-                    info.name, id, System.currentTimeMillis(),
-                    msg ?: info.name, phase.completed, phase.started, "items"
-                ))
-
                 if (phase.completed >= phase.started) {
-                    emit(id, listener, com.intellij.build.events.impl.FinishEventImpl(
-                        info.name, id, System.currentTimeMillis(),
-                        info.name, com.intellij.build.events.impl.SuccessResultImpl()
-                    ))
-                    phases.remove(info.name)
+                    val summary = msg ?: "$phaseName done"
+                    listener.onTaskOutput(id, "  ✓ $summary (${phase.completed} items)\n", true)
+                    phases.remove(phaseName)
                 }
             }
             "log" -> listener.onTaskOutput(id, "${event.msg}\n", true)
-            "fatal" -> listener.onTaskOutput(id, "FATAL: ${event.msg}\n", false)
+            "fatal" -> listener.onTaskOutput(id, "✗ ${event.msg}\n", false)
             "stdout" -> event.data?.let { listener.onTaskOutput(id, it, true) }
             "stderr" -> event.data?.let { listener.onTaskOutput(id, it, false) }
         }
     }
 
-    private fun emit(
-        id: ExternalSystemTaskId,
-        listener: ExternalSystemTaskNotificationListener,
-        buildEvent: com.intellij.build.events.BuildEvent
-    ) {
-        listener.onStatusChange(
-            com.intellij.openapi.externalSystem.model.task.event.ExternalSystemBuildEvent(id, buildEvent)
-        )
+    private fun phaseNameOf(key: String): String = when {
+        key.startsWith("resolve:") -> "Resolving dependencies"
+        key.startsWith("dl:") -> "Downloading artifacts"
+        key == "javac" -> "Compiling Java"
+        key == "kotlinc" -> "Compiling Kotlin"
+        key == "compile-tests" -> "Compiling tests"
+        key == "package" -> "Packaging"
+        key == "shadow" -> "Bundling shadow JAR"
+        key == "kotlin" -> "Downloading Kotlin"
+        else -> key
     }
 
-    private data class SyncPhaseInfo(val name: String, val showChildren: Boolean)
-
-    private fun phaseOf(key: String): SyncPhaseInfo = when {
-        key.startsWith("resolve:") -> SyncPhaseInfo("Resolving dependencies", true)
-        key.startsWith("dl:") -> SyncPhaseInfo("Downloading artifacts", true)
-        key == "javac" -> SyncPhaseInfo("Compiling Java", false)
-        key == "kotlinc" -> SyncPhaseInfo("Compiling Kotlin", false)
-        key == "compile-tests" -> SyncPhaseInfo("Compiling tests", false)
-        key == "package" -> SyncPhaseInfo("Packaging", false)
-        key == "shadow" -> SyncPhaseInfo("Bundling shadow JAR", false)
-        key == "kotlin" -> SyncPhaseInfo("Downloading Kotlin", false)
-        else -> SyncPhaseInfo(key, false)
-    }
-
-    private class SyncPhaseState(
-        var started: Long = 0,
-        var completed: Long = 0,
-        val childLabels: MutableMap<String, String> = mutableMapOf(),
-    )
+    private class SyncPhase(var started: Long = 0, var completed: Long = 0)
 
     private fun addMavenDependency(
         moduleNode: DataNode<ModuleData>,
