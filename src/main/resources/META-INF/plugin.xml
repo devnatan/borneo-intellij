@@ -49,6 +49,9 @@
                 displayName="Borneo"
                 groupId="build.tools"/>
 
+        <postStartupActivity
+                implementation="me.saiintbrisson.intellij.borneo.sync.BorneoStartupActivity"/>
+
         <externalSystemUnlinkedProjectAware
                 implementation="me.saiintbrisson.intellij.borneo.sync.BorneoUnlinkedProjectAware"/>
 

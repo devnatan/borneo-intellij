@@ -295,7 +295,9 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
 
         val (groupId, artifactId, version) = parts
 
-        val libraryData = LibraryData(BorneoConstants.SYSTEM_ID, coords)
+        // Mark Kotlin libraries as internal so the Kotlin plugin recognizes them
+        val isKotlinLib = groupId == "org.jetbrains.kotlin" || groupId == "org.jetbrains"
+        val libraryData = LibraryData(BorneoConstants.SYSTEM_ID, coords, isKotlinLib)
 
         // Borneo stores JARs as: build/libraries/<groupId>-<artifactId>-<version>.jar
         val jarFileName = "$groupId-$artifactId-$version.jar"

@@ -53,6 +53,7 @@ class BorneoSyncService(private val project: Project) : Disposable {
             projectPath,
             ImportSpecBuilder(project, BorneoConstants.SYSTEM_ID)
                 .forceWhenUptodate(true)
+                .activateBuildToolWindowOnStart()
         )
     }
 
