@@ -35,9 +35,12 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         val manifestFile = File(projectPath, BorneoConstants.MANIFEST_FILE)
         if (!manifestFile.exists()) return null
 
-        // Run borneo sync (in-process, so BuildEvents reach the Sync tab)
+        // Run borneo sync to download dependencies and update lock file
         if (!isPreviewMode) {
-            runBorneoSync(id, projectPath, settings, listener)
+            val syncOk = runBorneoSync(id, projectPath, settings, listener)
+            if (!syncOk) {
+                listener.onTaskOutput(id, "Skipping project model update due to sync failure\n", false)
+            }
         }
 
         val manifest = ManifestParser.parseFile(manifestFile)
@@ -136,9 +139,11 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         projectPath: String,
         settings: BorneoExecutionSettings?,
         listener: ExternalSystemTaskNotificationListener
-    ) {
+    ): Boolean {
         val executable = settings?.borneoExecutable ?: "borneo"
         try {
+            listener.onTaskOutput(id, "Running: $executable --format json sync\n\n", true)
+
             val process = ProcessBuilder(executable, "--format", "json", "sync")
                 .directory(File(projectPath))
                 .redirectErrorStream(true)
@@ -147,16 +152,23 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
             val phases = mutableMapOf<String, SyncPhase>()
             process.inputStream.bufferedReader().forEachLine { line ->
                 val event = me.saiintbrisson.intellij.borneo.build.BorneoEvent.parse(line.trim())
-                    ?: return@forEachLine
-                handleSyncEvent(id, listener, event, phases)
+                if (event != null) {
+                    handleSyncEvent(id, listener, event, phases)
+                } else if (line.isNotBlank()) {
+                    listener.onTaskOutput(id, "$line\n", true)
+                }
             }
 
             val exitCode = process.waitFor()
             if (exitCode != 0) {
-                listener.onTaskOutput(id, "Borneo sync failed (exit code $exitCode)\n", false)
+                listener.onTaskOutput(id, "\nBorneo sync failed (exit code $exitCode)\n", false)
+                return false
             }
+            listener.onTaskOutput(id, "\nSync completed\n", true)
+            return true
         } catch (e: Exception) {
             listener.onTaskOutput(id, "Failed to run borneo: ${e.message}\n", false)
+            return false
         }
     }
 
