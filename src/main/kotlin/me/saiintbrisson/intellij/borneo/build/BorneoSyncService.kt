@@ -24,7 +24,11 @@ class BorneoSyncService(private val project: Project) {
 
         val descriptor = DefaultBuildDescriptor(
             buildId, "Borneo", projectPath, System.currentTimeMillis()
-        )
+        ).apply {
+            isActivateToolWindowWhenAdded = true
+            isActivateToolWindowWhenFailed = true
+            isAutoFocusContent = false
+        }
 
         viewManager.onEvent(buildId, StartBuildEventImpl(descriptor, "Syncing..."))
 
@@ -48,6 +52,7 @@ class BorneoSyncService(private val project: Project) {
                         projectPath,
                         ImportSpecBuilder(project, BorneoConstants.SYSTEM_ID)
                             .forceWhenUptodate(true)
+                            .dontNavigateToError()
                     )
                 }
             }
@@ -75,51 +80,56 @@ class BorneoSyncService(private val project: Project) {
                 "begin" -> {
                     val key = event.key ?: return@forEachLine
                     val msg = event.msg ?: key
-                    val phaseName = phaseOf(key)
-                    val phase = phases.getOrPut(phaseName) {
+                    val phaseInfo = phaseOf(key)
+                    val phase = phases.getOrPut(phaseInfo.name) {
                         viewManager.onEvent(buildId, StartEventImpl(
-                            phaseName, buildId, System.currentTimeMillis(), phaseName
+                            phaseInfo.name, buildId, System.currentTimeMillis(), phaseInfo.name
                         ))
                         PhaseState()
                     }
                     phase.started++
 
-                    // Create a child node for this individual task under the phase
-                    viewManager.onEvent(buildId, StartEventImpl(
-                        key, phaseName, System.currentTimeMillis(), msg
-                    ))
+                    if (phaseInfo.showChildren) {
+                        // Show individual item as child of phase
+                        val childLabel = displayName(key, msg)
+                        viewManager.onEvent(buildId, StartEventImpl(
+                            key, phaseInfo.name, System.currentTimeMillis(), childLabel
+                        ))
+                    }
 
                     viewManager.onEvent(buildId, ProgressBuildEventImpl(
-                        phaseName, buildId, System.currentTimeMillis(),
-                        "$phaseName (${phase.completed}/${phase.started})",
+                        phaseInfo.name, buildId, System.currentTimeMillis(),
+                        "$msg",
                         phase.completed, phase.started, "items"
                     ))
                 }
                 "end" -> {
                     val key = event.key ?: return@forEachLine
                     val msg = event.msg
-                    val phaseName = phaseOf(key)
-                    val phase = phases[phaseName] ?: return@forEachLine
+                    val phaseInfo = phaseOf(key)
+                    val phase = phases[phaseInfo.name] ?: return@forEachLine
                     phase.completed++
 
-                    // Finish the individual task node
-                    viewManager.onEvent(buildId, FinishEventImpl(
-                        key, phaseName, System.currentTimeMillis(),
-                        msg ?: key, SuccessResultImpl()
-                    ))
+                    if (phaseInfo.showChildren) {
+                        val childLabel = displayName(key, msg ?: key)
+                        viewManager.onEvent(buildId, FinishEventImpl(
+                            key, phaseInfo.name, System.currentTimeMillis(),
+                            childLabel, SuccessResultImpl()
+                        ))
+                    }
 
                     viewManager.onEvent(buildId, ProgressBuildEventImpl(
-                        phaseName, buildId, System.currentTimeMillis(),
-                        "$phaseName (${phase.completed}/${phase.started})",
+                        phaseInfo.name, buildId, System.currentTimeMillis(),
+                        msg ?: phaseInfo.name,
                         phase.completed, phase.started, "items"
                     ))
 
                     if (phase.completed >= phase.started) {
                         viewManager.onEvent(buildId, FinishEventImpl(
-                            phaseName, buildId, System.currentTimeMillis(),
-                            phaseName, SuccessResultImpl()
+                            phaseInfo.name, buildId, System.currentTimeMillis(),
+                            phaseInfo.name, SuccessResultImpl()
                         ))
-                        phases.remove(phaseName)
+                        phases.remove(phaseInfo.name)
                     }
                 }
                 "log" -> {
@@ -150,16 +160,25 @@ class BorneoSyncService(private val project: Project) {
         return process.waitFor() == 0
     }
 
-    private fun phaseOf(key: String): String = when {
-        key.startsWith("resolve:") -> "Resolving dependencies"
-        key.startsWith("dl:") -> "Downloading artifacts"
-        key == "javac" -> "Compiling Java"
-        key == "kotlinc" -> "Compiling Kotlin"
-        key == "compile-tests" -> "Compiling tests"
-        key == "package" -> "Packaging"
-        key == "shadow" -> "Bundling shadow JAR"
-        key == "kotlin" -> "Kotlin compiler"
-        else -> key // Use the key itself as the phase name for unknown tasks
+    private fun displayName(key: String, msg: String): String {
+        // Strip prefixes like "dl:", "resolve:" and verbs like "downloading ", "resolving "
+        return msg
+            .removePrefix("downloading ")
+            .removePrefix("resolving ")
+    }
+
+    private data class PhaseInfo(val name: String, val showChildren: Boolean)
+
+    private fun phaseOf(key: String): PhaseInfo = when {
+        key.startsWith("resolve:") -> PhaseInfo("Resolving dependencies", showChildren = true)
+        key.startsWith("dl:") -> PhaseInfo("Downloading artifacts", showChildren = true)
+        key == "javac" -> PhaseInfo("Compiling Java", showChildren = false)
+        key == "kotlinc" -> PhaseInfo("Compiling Kotlin", showChildren = false)
+        key == "compile-tests" -> PhaseInfo("Compiling tests", showChildren = false)
+        key == "package" -> PhaseInfo("Packaging", showChildren = false)
+        key == "shadow" -> PhaseInfo("Bundling shadow JAR", showChildren = false)
+        key == "kotlin" -> PhaseInfo("Downloading Kotlin", showChildren = false)
+        else -> PhaseInfo(key, showChildren = false)
     }
 
     private class PhaseState(var started: Long = 0, var completed: Long = 0)
