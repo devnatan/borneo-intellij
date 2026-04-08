@@ -146,7 +146,8 @@ class BorneoSyncService(private val project: Project) {
         key == "compile-tests" -> "Compiling tests"
         key == "package" -> "Packaging"
         key == "shadow" -> "Bundling shadow JAR"
-        else -> "Processing"
+        key == "kotlin" -> "Kotlin compiler"
+        else -> key // Use the key itself as the phase name for unknown tasks
     }
 
     private class PhaseState(var started: Long = 0, var completed: Long = 0)
