@@ -1,6 +1,5 @@
 package me.saiintbrisson.intellij.borneo
 
-import com.intellij.openapi.externalSystem.ExternalSystemAutoImportAware
 import com.intellij.openapi.externalSystem.ExternalSystemManager
 import com.intellij.openapi.externalSystem.model.ProjectSystemId
 import com.intellij.openapi.externalSystem.service.project.ExternalSystemProjectResolver
@@ -17,9 +16,8 @@ import me.saiintbrisson.intellij.borneo.settings.BorneoLocalSettings
 import me.saiintbrisson.intellij.borneo.settings.BorneoProjectSettings
 import me.saiintbrisson.intellij.borneo.settings.BorneoSettings
 import me.saiintbrisson.intellij.borneo.settings.BorneoSettingsListener
-import me.saiintbrisson.intellij.borneo.sync.BorneoAutoImportAware
 
-class BorneoManager : ExternalSystemAutoImportAware, ExternalSystemManager<
+class BorneoManager : ExternalSystemManager<
     BorneoProjectSettings,
     BorneoSettingsListener,
     BorneoSettings,
@@ -54,21 +52,4 @@ class BorneoManager : ExternalSystemAutoImportAware, ExternalSystemManager<
             .withFileFilter { it.name == BorneoConstants.MANIFEST_FILE }
 
     override fun enhanceRemoteProcessing(parameters: SimpleJavaParameters) {}
-
-    // ExternalSystemAutoImportAware delegation
-    private val autoImportAware = BorneoAutoImportAware()
-
-    override fun getAffectedExternalProjectPath(changedFileOrDirPath: String, project: Project): String? {
-        val settings = project.getService(BorneoSettings::class.java)
-        val isAutoReload = settings.linkedProjectsSettings.any { it.autoReload }
-        if (!isAutoReload) return null
-        return autoImportAware.getAffectedExternalProjectPath(changedFileOrDirPath, project)
-    }
-
-    override fun getAffectedExternalProjectFiles(projectPath: String?, project: Project): MutableList<java.io.File> {
-        val settings = project.getService(BorneoSettings::class.java)
-        val isAutoReload = settings.linkedProjectsSettings.any { it.autoReload }
-        if (!isAutoReload) return mutableListOf()
-        return autoImportAware.getAffectedExternalProjectFiles(projectPath, project)
-    }
 }

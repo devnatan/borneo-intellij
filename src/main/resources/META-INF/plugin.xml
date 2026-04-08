@@ -72,11 +72,6 @@
                 order="first"/>
     </extensions>
 
-    <projectListeners>
-        <listener class="me.saiintbrisson.intellij.borneo.sync.BorneoFileListener"
-                  topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
-    </projectListeners>
-
     <actions>
         <action id="Borneo.Resync"
                 class="me.saiintbrisson.intellij.borneo.action.BorneoResyncAction">
