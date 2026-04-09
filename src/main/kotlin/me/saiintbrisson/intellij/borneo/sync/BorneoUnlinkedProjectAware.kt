@@ -56,6 +56,15 @@ class BorneoUnlinkedProjectAware : ExternalSystemUnlinkedProjectAware {
             .sync(externalProjectPath)
     }
 
+    override suspend fun unlinkProject(project: Project, externalProjectPath: String) {
+        val settings = project.getService(BorneoSettings::class.java)
+        val normalized = normalizePath(externalProjectPath)
+        val toRemove = settings.linkedProjectsSettings
+            .filter { normalizePath(it.externalProjectPath) == normalized }
+        toRemove.forEach { settings.unlinkExternalProject(it.externalProjectPath) }
+        log.info("Unlinked Borneo project at: $externalProjectPath")
+    }
+
     private fun normalizePath(path: String): String {
         return try {
             Path.of(path).toAbsolutePath().normalize().toString()

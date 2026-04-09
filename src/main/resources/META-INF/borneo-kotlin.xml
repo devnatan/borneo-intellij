@@ -1,4 +1,4 @@
-<idea-plugin>
+<idea-plugin kotlin-mode="k2-compatible">
     <extensions defaultExtensionNs="com.intellij">
         <externalProjectDataService
                 implementation="me.saiintbrisson.intellij.borneo.kotlin.BorneoKotlinDataService"/>

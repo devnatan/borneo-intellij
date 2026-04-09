@@ -65,10 +65,8 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
             try {
                 val level = LanguageLevel.parse(release)
                 if (level != null) {
-                    @Suppress("DEPRECATION")
-                    moduleData.targetCompatibility = release
-                    @Suppress("DEPRECATION")
-                    moduleData.sourceCompatibility = release
+                    moduleData.setProperty("sourceCompatibility", release)
+                    moduleData.setProperty("targetCompatibility", release)
                 }
             } catch (_: Exception) {}
         }

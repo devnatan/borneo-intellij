@@ -32,12 +32,14 @@
         <externalSystemManager
                 implementation="me.saiintbrisson.intellij.borneo.BorneoManager"/>
 
+        <registryKey key="BORNEO.system.in.process"
+                     defaultValue="true"
+                     description="Run Borneo project resolver in the IDE process"/>
+
         <projectService
-                serviceInterface="me.saiintbrisson.intellij.borneo.settings.BorneoSettings"
                 serviceImplementation="me.saiintbrisson.intellij.borneo.settings.BorneoSettings"/>
 
         <projectService
-                serviceInterface="me.saiintbrisson.intellij.borneo.settings.BorneoLocalSettings"
                 serviceImplementation="me.saiintbrisson.intellij.borneo.settings.BorneoLocalSettings"/>
 
         <projectService
@@ -49,7 +51,7 @@
                 displayName="Borneo"
                 groupId="build.tools"/>
 
-        <postStartupActivity
+        <projectActivity
                 implementation="me.saiintbrisson.intellij.borneo.sync.BorneoStartupActivity"/>
 
         <externalSystemUnlinkedProjectAware
