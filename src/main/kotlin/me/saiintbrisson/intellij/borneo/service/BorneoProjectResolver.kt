@@ -37,6 +37,7 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
 
         // Run borneo sync to download dependencies and update lock file
         if (!isPreviewMode) {
+            activateBuildToolWindow(id)
             val syncOk = runBorneoSync(id, projectPath, settings, listener)
             if (!syncOk) {
                 listener.onTaskOutput(id, "Skipping project model update due to sync failure\n", false)
@@ -110,12 +111,22 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         val lockFile = LockFileParser.parseFile(File(projectPath, BorneoConstants.LOCK_FILE))
 
         if (lockFile != null) {
+            // Build scope map from manifest (source of truth for direct dependencies)
+            val manifestScopes = manifest.dependencies
+                .filter { it.coordinates != null }
+                .associate { it.coordinates!! to it.scope }
+
             // Use lock file — has all resolved dependencies including transitives
             for (artifact in lockFile.artifacts) {
-                if (artifact.isLocal) {
-                    addLocalDependency(moduleNode, moduleData, projectPath, artifact.path!!, "compile")
+                // For direct dependencies (depth 0), prefer manifest scope over lock file
+                val effectiveArtifact = manifestScopes[artifact.coordinates]?.let { scope ->
+                    artifact.copy(scope = scope)
+                } ?: artifact
+
+                if (effectiveArtifact.isLocal) {
+                    addLocalDependency(moduleNode, moduleData, projectPath, effectiveArtifact.path!!, effectiveArtifact.scope)
                 } else {
-                    addMavenDependency(moduleNode, moduleData, cacheDir, artifact)
+                    addMavenDependency(moduleNode, moduleData, cacheDir, effectiveArtifact)
                 }
             }
         } else {
@@ -164,10 +175,27 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
                 return false
             }
             listener.onTaskOutput(id, "\nSync completed\n", true)
+            refreshProjectFiles(id, projectPath)
             return true
         } catch (e: Exception) {
             listener.onTaskOutput(id, "Failed to run borneo: ${e.message}\n", false)
             return false
+        }
+    }
+
+    private fun refreshProjectFiles(id: ExternalSystemTaskId, projectPath: String) {
+        val project = id.findProject() ?: return
+        com.intellij.openapi.application.ApplicationManager.getApplication().invokeAndWait {
+            val lfs = com.intellij.openapi.vfs.LocalFileSystem.getInstance()
+            // Refresh build dir (downloaded JARs)
+            val buildDir = lfs.findFileByPath("$projectPath/${BorneoConstants.BUILD_DIR}")
+            if (buildDir != null) {
+                buildDir.refresh(false, true)
+            } else {
+                lfs.refreshAndFindFileByPath("$projectPath/${BorneoConstants.BUILD_DIR}")
+            }
+            // Refresh lock file so editor shows updated content
+            lfs.findFileByPath("$projectPath/${BorneoConstants.LOCK_FILE}")?.refresh(false, false)
         }
     }
 
@@ -389,6 +417,15 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         "test" -> DependencyScope.TEST
         "processor" -> DependencyScope.COMPILE
         else -> DependencyScope.COMPILE
+    }
+
+    private fun activateBuildToolWindow(id: ExternalSystemTaskId) {
+        val project = id.findProject() ?: return
+        com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater {
+            val toolWindow = com.intellij.openapi.wm.ToolWindowManager.getInstance(project)
+                .getToolWindow("Build")
+            toolWindow?.show()
+        }
     }
 
     override fun cancelTask(id: ExternalSystemTaskId, listener: ExternalSystemTaskNotificationListener): Boolean {

@@ -77,6 +77,8 @@ class BorneoSyncService(private val project: Project) : Disposable {
             } else {
                 lfs.refreshAndFindFileByPath("$projectPath/${BorneoConstants.BUILD_DIR}")
             }
+            // Refresh lock file so the editor shows updated content
+            lfs.findFileByPath("$projectPath/${BorneoConstants.LOCK_FILE}")?.refresh(false, false)
         }
     }
 
