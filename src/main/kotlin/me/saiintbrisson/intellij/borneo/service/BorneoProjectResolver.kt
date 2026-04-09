@@ -148,10 +148,11 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
                 .start()
 
             val phases = mutableMapOf<String, SyncPhase>()
+            val phaseTotals = mutableMapOf<String, Long>()
             process.inputStream.bufferedReader().forEachLine { line ->
                 val event = me.saiintbrisson.intellij.borneo.build.BorneoEvent.parse(line.trim())
                 if (event != null) {
-                    handleSyncEvent(id, listener, event, phases)
+                    handleSyncEvent(id, listener, event, phases, phaseTotals)
                 } else if (line.isNotBlank()) {
                     listener.onTaskOutput(id, "$line\n", true)
                 }
@@ -174,7 +175,8 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         id: ExternalSystemTaskId,
         listener: ExternalSystemTaskNotificationListener,
         event: me.saiintbrisson.intellij.borneo.build.BorneoEvent,
-        phases: MutableMap<String, SyncPhase>
+        phases: MutableMap<String, SyncPhase>,
+        phaseTotals: MutableMap<String, Long>
     ) {
         val now = System.currentTimeMillis()
         when (event.event) {
@@ -184,7 +186,7 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
                 val phaseName = phaseNameOf(key)
                 val phase = phases.getOrPut(phaseName) {
                     emitStart(id, listener, phaseName, null, phaseName, now)
-                    SyncPhase(startTime = now)
+                    SyncPhase(startTime = now, total = phaseTotals.remove(phaseName) ?: -1)
                 }
                 phase.started++
 
@@ -193,9 +195,8 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
                     emitStart(id, listener, key, phaseName, label, now)
                     phase.childLabels[key] = label
                     phase.childStartTimes[key] = now
+                    emitProgress(id, listener, phaseName, null, msg, phase.completed, phase.total, now)
                 }
-
-                emitProgress(id, listener, phaseName, null, msg, phase.completed, phase.started, now)
             }
             "end" -> {
                 val key = event.key ?: return
@@ -209,16 +210,20 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
                         ?: msg?.removePrefix("downloading ")?.removePrefix("resolving ") ?: key
                     val childStart = phase.childStartTimes.remove(key) ?: now
                     emitFinish(id, listener, key, phaseName, label, childStart, now)
+                    emitProgress(id, listener, phaseName, null, msg ?: phaseName, phase.completed, phase.total, now)
                 }
-
-                emitProgress(id, listener, phaseName, null, msg ?: phaseName, phase.completed, phase.started, now)
 
                 if (phase.completed >= phase.started) {
                     emitFinish(id, listener, phaseName, null, phaseName, phase.startTime, now)
                     phases.remove(phaseName)
                 }
             }
-            "log" -> listener.onTaskOutput(id, "${event.msg}\n", true)
+            "log" -> {
+                val msg = event.msg ?: ""
+                parsePhaseTotal(msg, "Resolving dependencies", RESOLVE_TOTAL_PATTERN, phases, phaseTotals)
+                parsePhaseTotal(msg, "Downloading artifacts", DOWNLOAD_TOTAL_PATTERN, phases, phaseTotals)
+                listener.onTaskOutput(id, "$msg\n", true)
+            }
             "fatal" -> listener.onTaskOutput(id, "FATAL: ${event.msg}\n", false)
             "stdout" -> event.data?.let { listener.onTaskOutput(id, it, true) }
             "stderr" -> event.data?.let { listener.onTaskOutput(id, it, false) }
@@ -254,11 +259,25 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
     ) {
         val descriptor = com.intellij.openapi.externalSystem.model.task.event.OperationDescriptor(displayName, time)
         val event = com.intellij.openapi.externalSystem.model.task.event.ExternalSystemStatusEvent(
-            eventId, parentId, descriptor, progress, total, "items"
+            eventId, parentId, descriptor, total, progress, "items"
         )
         listener.onStatusChange(
             com.intellij.openapi.externalSystem.model.task.event.ExternalSystemTaskExecutionEvent(id, event)
         )
+    }
+
+    private val RESOLVE_TOTAL_PATTERN = Regex("""resolving (\d+) direct dependenc""")
+    private val DOWNLOAD_TOTAL_PATTERN = Regex("""resolved (\d+) artifacts""")
+
+    private fun parsePhaseTotal(msg: String, phaseName: String, pattern: Regex, phases: MutableMap<String, SyncPhase>, phaseTotals: MutableMap<String, Long>) {
+        val match = pattern.find(msg) ?: return
+        val count = match.groupValues[1].toLongOrNull() ?: return
+        val phase = phases[phaseName]
+        if (phase != null) {
+            phase.total = count
+        } else {
+            phaseTotals[phaseName] = count
+        }
     }
 
     private fun isGroupPhase(key: String): Boolean =
@@ -279,6 +298,7 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
     private class SyncPhase(
         var started: Long = 0,
         var completed: Long = 0,
+        var total: Long = -1,
         var startTime: Long = System.currentTimeMillis(),
         val childLabels: MutableMap<String, String> = mutableMapOf(),
         val childStartTimes: MutableMap<String, Long> = mutableMapOf(),
