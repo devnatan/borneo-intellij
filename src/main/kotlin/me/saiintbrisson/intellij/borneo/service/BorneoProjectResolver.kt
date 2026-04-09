@@ -192,6 +192,7 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
                     val label = msg.removePrefix("downloading ").removePrefix("resolving ")
                     emitStart(id, listener, key, phaseName, label, now)
                     phase.childLabels[key] = label
+                    phase.childStartTimes[key] = now
                 }
 
                 emitProgress(id, listener, phaseName, null, msg, phase.completed, phase.started, now)
@@ -204,9 +205,10 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
                 phase.completed++
 
                 if (isGroupPhase(key)) {
-                    val label = phase.childLabels[key]
+                    val label = phase.childLabels.remove(key)
                         ?: msg?.removePrefix("downloading ")?.removePrefix("resolving ") ?: key
-                    emitFinish(id, listener, key, phaseName, label, phase.startTime, now)
+                    val childStart = phase.childStartTimes.remove(key) ?: now
+                    emitFinish(id, listener, key, phaseName, label, childStart, now)
                 }
 
                 emitProgress(id, listener, phaseName, null, msg ?: phaseName, phase.completed, phase.started, now)
@@ -238,7 +240,7 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         id: ExternalSystemTaskId, listener: ExternalSystemTaskNotificationListener,
         eventId: String, parentId: String?, displayName: String, startTime: Long, endTime: Long
     ) {
-        val descriptor = com.intellij.openapi.externalSystem.model.task.event.OperationDescriptor(displayName, startTime)
+        val descriptor = com.intellij.openapi.externalSystem.model.task.event.OperationDescriptor(displayName, endTime)
         val result = com.intellij.openapi.externalSystem.model.task.event.SuccessResult(startTime, endTime, false)
         val event = com.intellij.openapi.externalSystem.model.task.event.ExternalSystemFinishEvent(eventId, parentId, descriptor, result)
         listener.onStatusChange(
@@ -279,6 +281,7 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         var completed: Long = 0,
         var startTime: Long = System.currentTimeMillis(),
         val childLabels: MutableMap<String, String> = mutableMapOf(),
+        val childStartTimes: MutableMap<String, Long> = mutableMapOf(),
     )
 
     private fun addMavenDependency(
