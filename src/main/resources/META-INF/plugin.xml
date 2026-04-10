@@ -29,6 +29,10 @@
                 language="Borneo"
                 implementationClass="me.saiintbrisson.intellij.borneo.annotator.BorneoDependencyAnnotator"/>
 
+        <externalAnnotator
+                language="Borneo"
+                implementationClass="me.saiintbrisson.intellij.borneo.annotator.BorneoEntryAnnotator"/>
+
         <externalSystemManager
                 implementation="me.saiintbrisson.intellij.borneo.BorneoManager"/>
 
@@ -59,6 +63,9 @@
 
         <configurationType
                 implementation="me.saiintbrisson.intellij.borneo.run.BorneoRunConfigurationType"/>
+
+        <programRunner
+                implementation="me.saiintbrisson.intellij.borneo.run.BorneoProgramRunner"/>
 
         <stepsBeforeRunProvider
                 implementation="me.saiintbrisson.intellij.borneo.run.BorneoBuildBeforeRunTaskProvider"/>

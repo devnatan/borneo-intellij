@@ -9,7 +9,8 @@ class BorneoAutoImportAware : ExternalSystemAutoImportAware {
 
     override fun getAffectedExternalProjectPath(changedFileOrDirPath: String, project: Project): String? {
         val file = File(changedFileOrDirPath)
-        // Only watch borneo.kdl — borneo.lock is a build artifact that changes during sync
+
+        // Only watch borneo.kdl ince borneo.lock is a build artifact that changes during sync
         if (file.name == BorneoConstants.MANIFEST_FILE) {
             return file.parentFile?.absolutePath
         }
