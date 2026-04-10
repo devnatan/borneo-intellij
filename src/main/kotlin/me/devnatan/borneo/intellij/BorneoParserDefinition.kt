@@ -14,6 +14,12 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
 
+// FIXME: This is a stub ParserDefinition — it uses EmptyLexer, consumes the whole file in a
+//  single marker, and throws in createElement. As a result borneo.kdl has no syntax highlighting,
+//  structure view, brace matching, or completion. The principal feature described in CLAUDE.md
+//  (KDL completion for nodes/props/coordinates) requires a real lexer + parser feeding proper
+//  PsiElements. Hook KdlParser (me.devnatan.borneo.intellij.kdl) into a PsiBuilder or generate
+//  a Grammar-Kit grammar.
 class BorneoParserDefinition : ParserDefinition {
 
     companion object {
