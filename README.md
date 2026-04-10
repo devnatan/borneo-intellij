@@ -12,11 +12,24 @@ Borneo is a lightweight Java build tool written in Rust, inspired by Cargo. It u
 
 **Run from the gutter** — click the green arrow next to any `main` method to run your app, or use the built-in run configurations for `borneo run`, `borneo build`, and `borneo test`.
 
+
 **Dependencies just work** — Maven dependencies declared in `borneo.kdl` are resolved and indexed, giving you code completion, navigation, and inspections as you'd expect.
+
+<img alt="image" src="https://github.com/user-attachments/assets/b5b5c1e7-54bc-4311-bd7f-dfa93e3429ad" />
 
 **Live reload** — edit your `borneo.kdl` and the project re-syncs automatically. You can also trigger a manual resync from the right-click menu.
 
+<img alt="image" src="https://github.com/user-attachments/assets/de2e5ce8-5c12-45fe-8f3e-6ad8a5753f06" />
+
 **Kotlin support** — if you have the Kotlin plugin installed, Borneo automatically configures Kotlin facets and libraries for mixed Java/Kotlin projects.
+
+**Before Sync**
+
+<img alt="image" align="left" src="https://github.com/user-attachments/assets/5f6a03c3-a07e-44a1-abde-dba88027fa4d" />
+
+**After Sync**
+
+<img alt="image" align="right" src="https://github.com/user-attachments/assets/7be64ee5-18e8-4ebb-9d38-8ea8bda74c23" />
 
 ## Getting started
 
