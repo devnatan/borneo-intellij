@@ -29,6 +29,9 @@ internal data class EntryLineInfo(
     val entryClass: String,
 )
 
+// FIXME: This annotator walks the file as plain text and regex-matches lines. Once the KDL PSI
+//  is implemented (see BorneoParserDefinition), switch to walking KdlNodes — the current approach
+//  silently fails on entries inside comments, multi-line strings, or with unusual whitespace.
 internal class BorneoEntryAnnotator : ExternalAnnotator<EntryLineInfo?, EntryLineInfo?>() {
 
     override fun collectInformation(file: PsiFile): EntryLineInfo? {

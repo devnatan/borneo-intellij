@@ -36,6 +36,12 @@ enum class DepStatus {
     NOT_IN_LOCK,
 }
 
+// FIXME: Like BorneoEntryAnnotator, this annotator scans raw text with a regex + manual brace
+//  counter. The brace counter doesn't understand strings or comments, so a `{` inside a string
+//  literal will throw it off. Rewrite against the KDL AST once available.
+// TODO: analyzeDependencies re-parses borneo.lock on every annotation pass. For large lock files
+//  this is wasteful — cache the parsed LockFile by (path, modificationStamp) in a project service
+//  and invalidate on VFS changes (the BorneoSyncService already watches for them).
 class BorneoDependencyAnnotator : ExternalAnnotator<List<DepLineInfo>, List<DepLineInfo>>() {
 
     override fun collectInformation(file: PsiFile): List<DepLineInfo>? {
@@ -68,6 +74,9 @@ class BorneoDependencyAnnotator : ExternalAnnotator<List<DepLineInfo>, List<DepL
                 DepStatus.NOT_IN_LOCK -> HighlightSeverity.INFORMATION
             }
 
+            // TODO: Colors are hardcoded and won't adapt to user themes (Darcula variants, high
+            //  contrast, etc). Define TextAttributesKey entries in a BorneoColorSettingsPage and
+            //  resolve via EditorColorsManager so they respect the active color scheme.
             val textAttrs = when (dep.status) {
                 DepStatus.RESOLVED -> null
                 DepStatus.NEEDS_SYNC -> TextAttributes(
@@ -183,9 +192,11 @@ private class DepGutterIcon(
 
     override fun getTooltipText(): String = tooltipText
 
+    // TODO: Click action is a no-op placeholder. Intended behavior: for RESOLVED open the
+    //  Maven Central page for the coordinates; for NEEDS_SYNC / MISSING_JAR / NOT_IN_LOCK trigger
+    //  BorneoSyncService.sync() for the containing project.
     override fun getClickAction(): AnAction = object : AnAction() {
         override fun actionPerformed(e: AnActionEvent) {
-            // Could open Maven Central page or trigger sync
         }
     }
 
