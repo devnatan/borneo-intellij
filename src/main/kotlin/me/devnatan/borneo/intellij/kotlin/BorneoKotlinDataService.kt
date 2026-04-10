@@ -63,6 +63,9 @@ class BorneoKotlinDataService : AbstractProjectDataService<BorneoKotlinData, Mod
 
         val settings = (facet.configuration as KotlinFacetConfiguration).settings
 
+        // TODO: Hardcoded fallback to JVM_21 will silently become stale. Derive the fallback from
+        //  the project SDK (ProjectRootManager.getInstance(project).projectSdk) instead of
+        //  pinning a specific LTS — otherwise users on newer/older JDKs get a mismatched facet.
         val jvmTarget = kotlinData.javaRelease?.let { release ->
             JvmTarget.entries.find { it.description == release || it.description == "1.$release" }
         } ?: JvmTarget.JVM_21

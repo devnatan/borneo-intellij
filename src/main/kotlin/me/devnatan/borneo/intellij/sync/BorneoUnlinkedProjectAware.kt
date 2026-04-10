@@ -29,6 +29,8 @@ class BorneoUnlinkedProjectAware : ExternalSystemUnlinkedProjectAware {
         val linked = settings.linkedProjectsSettings
         val normalized = normalizePath(externalProjectPath)
         val result = linked.any { normalizePath(it.externalProjectPath) == normalized }
+        // TODO: isLinkedProject is called frequently (every auto-import check). Demote this to
+        //  log.debug to avoid flooding idea.log in normal use.
         log.info("isLinkedProject($externalProjectPath) -> $result (linked: ${linked.map { it.externalProjectPath }})")
         return result
     }

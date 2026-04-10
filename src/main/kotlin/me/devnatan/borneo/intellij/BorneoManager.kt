@@ -17,6 +17,9 @@ import me.devnatan.borneo.intellij.settings.BorneoProjectSettings
 import me.devnatan.borneo.intellij.settings.BorneoSettingsListener
 import java.io.File
 
+// TODO: getAffectedExternalProjectPath / getAffectedExternalProjectFiles below duplicate the
+//  implementation in BorneoAutoImportAware. Delegate to a single helper (or have BorneoManager
+//  compose a BorneoAutoImportAware instance) so the two don't drift.
 class BorneoManager : ExternalSystemAutoImportAware, ExternalSystemManager<
         BorneoProjectSettings,
         BorneoSettingsListener,

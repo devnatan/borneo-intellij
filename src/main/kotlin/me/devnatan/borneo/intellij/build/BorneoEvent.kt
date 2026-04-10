@@ -1,5 +1,11 @@
 package me.devnatan.borneo.intellij.build
 
+// FIXME: This is an ad-hoc "JSON parser" that regexes out `"key":"value"` pairs. It breaks on
+//  values containing escaped quotes mid-string in unusual orderings, ignores numeric/boolean/null
+//  fields, and silently drops nested objects/arrays. Replace with the Jackson or kotlinx.serialization
+//  instance IntelliJ already bundles (com.intellij.util.io.json / com.fasterxml.jackson). Once
+//  that lands, extend BorneoEvent with structured `progress`, `total`, and `phase` fields instead
+//  of overloading `msg` with regex-parsed counts (see RESOLVE_TOTAL_PATTERN in BorneoProjectResolver).
 data class BorneoEvent(
     val event: String,
     val key: String? = null,

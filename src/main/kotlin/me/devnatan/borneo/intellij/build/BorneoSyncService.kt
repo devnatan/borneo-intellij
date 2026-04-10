@@ -24,6 +24,9 @@ class BorneoSyncService(private val project: Project) : Disposable {
     private val alarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, this)
     @Volatile private var pendingSyncPath: String? = null
 
+    // TODO: Promote the 1000 ms debounce below to a named constant (e.g. AUTO_SYNC_DEBOUNCE_MS)
+    //  so its intent is explicit and it can be tuned from a single place.
+
     init {
         project.messageBus.connect(this).subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
             override fun after(events: MutableList<out VFileEvent>) {
