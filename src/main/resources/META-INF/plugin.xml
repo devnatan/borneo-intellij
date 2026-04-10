@@ -1,7 +1,7 @@
 <idea-plugin>
-    <id>me.saiintbrisson.intellij.borneo</id>
+    <id>me.devnatan.borneo.intellij</id>
     <name>Borneo</name>
-    <vendor>saiintbrisson</vendor>
+    <vendor>DevNatan</vendor>
 
     <description><![CDATA[
         Support for the <a href="https://github.com/saiintbrisson/borneo">Borneo</a> build tool.
@@ -16,77 +16,77 @@
     <extensions defaultExtensionNs="com.intellij">
         <fileType
                 name="Borneo"
-                implementationClass="me.saiintbrisson.intellij.borneo.BorneoFileType"
+                implementationClass="me.devnatan.borneo.intellij.BorneoFileType"
                 fieldName="INSTANCE"
                 language="Borneo"
                 fileNames="borneo.kdl"/>
 
         <lang.parserDefinition
                 language="Borneo"
-                implementationClass="me.saiintbrisson.intellij.borneo.BorneoParserDefinition"/>
+                implementationClass="me.devnatan.borneo.intellij.BorneoParserDefinition"/>
 
         <externalAnnotator
                 language="Borneo"
-                implementationClass="me.saiintbrisson.intellij.borneo.annotator.BorneoDependencyAnnotator"/>
+                implementationClass="me.devnatan.borneo.intellij.annotator.BorneoDependencyAnnotator"/>
 
         <externalAnnotator
                 language="Borneo"
-                implementationClass="me.saiintbrisson.intellij.borneo.annotator.BorneoEntryAnnotator"/>
+                implementationClass="me.devnatan.borneo.intellij.annotator.BorneoEntryAnnotator"/>
 
         <externalSystemManager
-                implementation="me.saiintbrisson.intellij.borneo.BorneoManager"/>
+                implementation="me.devnatan.borneo.intellij.BorneoManager"/>
 
         <registryKey key="BORNEO.system.in.process"
                      defaultValue="true"
                      description="Run Borneo project resolver in the IDE process"/>
 
         <projectService
-                serviceImplementation="me.saiintbrisson.intellij.borneo.settings.BorneoSettings"/>
+                serviceImplementation="me.devnatan.borneo.intellij.BorneoSettings"/>
 
         <projectService
-                serviceImplementation="me.saiintbrisson.intellij.borneo.settings.BorneoLocalSettings"/>
+                serviceImplementation="me.devnatan.borneo.intellij.BorneoLocalSettings"/>
 
         <projectService
-                serviceImplementation="me.saiintbrisson.intellij.borneo.build.BorneoSyncService"/>
+                serviceImplementation="me.devnatan.borneo.intellij.build.BorneoSyncService"/>
 
         <projectConfigurable
-                instance="me.saiintbrisson.intellij.borneo.settings.BorneoConfigurable"
+                instance="me.devnatan.borneo.intellij.settings.BorneoConfigurable"
                 id="borneo.settings"
                 displayName="Borneo"
                 groupId="build.tools"/>
 
         <projectActivity
-                implementation="me.saiintbrisson.intellij.borneo.sync.BorneoStartupActivity"/>
+                implementation="me.devnatan.borneo.intellij.sync.BorneoStartupActivity"/>
 
         <externalSystemUnlinkedProjectAware
-                implementation="me.saiintbrisson.intellij.borneo.sync.BorneoUnlinkedProjectAware"/>
+                implementation="me.devnatan.borneo.intellij.sync.BorneoUnlinkedProjectAware"/>
 
         <configurationType
-                implementation="me.saiintbrisson.intellij.borneo.run.BorneoRunConfigurationType"/>
+                implementation="me.devnatan.borneo.intellij.run.BorneoRunConfigurationType"/>
 
         <programRunner
-                implementation="me.saiintbrisson.intellij.borneo.run.BorneoProgramRunner"/>
+                implementation="me.devnatan.borneo.intellij.run.BorneoProgramRunner"/>
 
         <stepsBeforeRunProvider
-                implementation="me.saiintbrisson.intellij.borneo.run.BorneoBuildBeforeRunTaskProvider"/>
+                implementation="me.devnatan.borneo.intellij.run.BorneoBuildBeforeRunTaskProvider"/>
 
         <runConfigurationProducer
-                implementation="me.saiintbrisson.intellij.borneo.run.BorneoRunProducer"
+                implementation="me.devnatan.borneo.intellij.run.BorneoRunProducer"
                 order="first"/>
         <runConfigurationProducer
-                implementation="me.saiintbrisson.intellij.borneo.run.BorneoBuildProducer"
+                implementation="me.devnatan.borneo.intellij.run.BorneoBuildProducer"
                 order="first"/>
         <runConfigurationProducer
-                implementation="me.saiintbrisson.intellij.borneo.run.BorneoTestProducer"
+                implementation="me.devnatan.borneo.intellij.run.BorneoTestProducer"
                 order="first"/>
         <runConfigurationProducer
-                implementation="me.saiintbrisson.intellij.borneo.run.BorneoMainMethodProducer"
+                implementation="me.devnatan.borneo.intellij.run.BorneoMainMethodProducer"
                 order="first"/>
     </extensions>
 
     <actions>
         <action id="Borneo.Resync"
-                class="me.saiintbrisson.intellij.borneo.action.BorneoResyncAction">
+                class="me.devnatan.borneo.intellij.action.BorneoResyncAction">
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
         </action>
