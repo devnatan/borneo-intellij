@@ -4,6 +4,13 @@ import me.devnatan.borneo.intellij.kdl.KdlNode
 import me.devnatan.borneo.intellij.kdl.KdlParser
 import java.io.File
 
+// TODO: Introduce a dedicated `BorneoManifestException` (or similar) instead of raising raw
+//  IllegalStateException via `error(...)`. Callers (BorneoProjectResolver) currently have no way
+//  to distinguish a malformed manifest from any other runtime failure, which makes user-facing
+//  error reporting impossible.
+// TODO: Validate enum-like fields here (dependency scope ∈ {compile, runtime, provided, processor,
+//  test}; repository checksum-policy ∈ {fail, warn, ignore}; build packaging, etc). Currently
+//  invalid values silently fall through and surface as confusing errors downstream.
 object ManifestParser {
 
     fun parse(kdlContent: String): BorneoManifest {
@@ -119,6 +126,9 @@ object ManifestParser {
     private fun parseBuildConfig(node: KdlNode): BuildConfig {
         val packaging = node.getChild("packaging")?.getArgument(0)?.asString() ?: "jar"
         val output = node.getChild("output")?.getArgument(0)?.asString()
+        // FIXME: This double-parses `shadow` (once as String, once as Boolean) because the KDL parser
+        //  sometimes yields KdlBoolean and sometimes KdlString for bare `true`/`false`. Fix the
+        //  parser to always emit KdlBoolean for those literals, then simplify this to a single call.
         val shadowStr = node.getChild("shadow")?.getArgument(0)?.asString()
         val shadow = shadowStr?.toBooleanStrictOrNull() ?: (node.getChild("shadow")?.getArgument(0)?.asBoolean() ?: false)
         val postBuild = node.getChild("post-build")?.getArgument(0)?.asString()

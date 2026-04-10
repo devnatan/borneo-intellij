@@ -2,6 +2,12 @@ package me.devnatan.borneo.intellij.kdl
 
 import java.lang.Long
 
+// TODO: This hand-rolled parser only covers the subset of KDL used by borneo.kdl/borneo.lock.
+//  Missing spec features: raw strings (r#"..."#), multi-line strings, line continuations (`\`),
+//  slash-dash node/prop commenting (`/-`), type annotations `(type)value`, and KDL v2 semantics.
+// TODO: Track (line, column) while advancing so error messages point to a real source location
+//  instead of a raw character offset. This will also be required once we wire KdlParser into the
+//  PSI layer (see BorneoParserDefinition).
 class KdlParser private constructor(private val input: String) {
     private var pos: Int = 0
 
@@ -113,6 +119,10 @@ class KdlParser private constructor(private val input: String) {
             }
             peek() == '-' || peek() == '+' || peek().isDigit() -> {
                 // Could be a number or a bare string starting with digit/sign (like version "3.17.0")
+                // FIXME: Catching every Exception from parseNumber hides real bugs (NumberFormatException
+                //  on malformed literals that should surface as parse errors). Distinguish "not a number"
+                //  from "broken number" — lookahead to decide before calling parseNumber, and only fall
+                //  back to bare-value on the former.
                 val saved = pos
                 try {
                     val num = parseNumber()
@@ -278,6 +288,8 @@ class KdlParser private constructor(private val input: String) {
     private fun charAtOrNull(index: Int): Char? =
         if (index in input.indices) input[index] else null
 
+    // TODO: skipWhitespaceAndComments and skipInlineWhitespace share ~20 lines of comment-handling
+    //  logic. Extract a `skipComment()` helper and have both call it to avoid future drift.
     private fun skipWhitespaceAndComments() {
         while (pos < input.length) {
             when {
