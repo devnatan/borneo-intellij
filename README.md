@@ -39,7 +39,7 @@ Borneo is a lightweight Java build tool written in Rust, inspired by Cargo. It u
 
 ## Requirements
 
-- IntelliJ IDEA 2026.1 or later (Community or Ultimate)
+- IntelliJ IDEA 2026.1 or later
 - Borneo CLI installed and available on your PATH
 
 ## Feedback and issues
