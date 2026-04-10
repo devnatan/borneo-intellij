@@ -37,6 +37,10 @@ class BorneoConfigurable(private val project: Project) : BoundConfigurable("Born
         super.reset()
     }
 
+    // FIXME: apply() overwrites the executable/autoReload of *every* linked project with the
+    //  same value. When the user opens Settings with N linked Borneo projects, editing just one
+    //  field silently resets all others. Either show a per-project UI (combo box to pick which
+    //  linked project to edit) or store these as global settings instead of per-project.
     override fun apply() {
         super.apply()
         val settings = project.getService(BorneoSettings::class.java)

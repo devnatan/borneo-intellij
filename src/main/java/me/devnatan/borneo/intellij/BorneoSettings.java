@@ -54,10 +54,16 @@ public class BorneoSettings
 
     @Override
     protected void copyExtraSettingsFrom(@NotNull BorneoSettings settings) {
+        // TODO: Empty implementation. When global Borneo settings are added (e.g. a default
+        //  borneo executable path, shared repository cache), copy them here so cloned settings
+        //  instances don't lose state.
     }
 
     @Override
     protected void checkSettings(@NotNull BorneoProjectSettings old, @NotNull BorneoProjectSettings current) {
+        // TODO: Detect changes that require a re-sync (e.g. borneoExecutable changed) and fire
+        //  an appropriate Topic event so BorneoSyncService can react. Right now editing the
+        //  executable path in Settings doesn't trigger any project refresh.
     }
 
     @Nullable
