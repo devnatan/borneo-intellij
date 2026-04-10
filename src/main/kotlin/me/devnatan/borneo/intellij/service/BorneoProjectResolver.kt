@@ -74,6 +74,10 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         )
 
         manifest.java?.release?.let { release ->
+            // FIXME: Silently swallowing every Exception here masks invalid `java release "xx"`
+            //  values in borneo.kdl — the user sees their release setting simply ignored with no
+            //  diagnostic. Log at WARN level with the offending value, or surface it through the
+            //  sync listener.
             try {
                 val level = LanguageLevel.parse(release)
                 if (level != null) {
@@ -154,6 +158,9 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         return projectNode
     }
 
+    // TODO: runBorneoSync has no timeout and no cancellation — a hung borneo process will block
+    //  the project import forever. Wrap in process.waitFor(timeout) and tie cancellation to the
+    //  ExternalSystemTaskId so `cancelTask` below can actually destroy the process.
     private fun runBorneoSync(
         id: ExternalSystemTaskId,
         projectPath: String,
@@ -305,6 +312,9 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         )
     }
 
+    // TODO: These constants are instance fields but named as if they were companion constants.
+    //  Move them into a `companion object` (or just use top-level private vals) so they aren't
+    //  recompiled per-instance and follow Kotlin naming conventions correctly.
     private val RESOLVE_TOTAL_PATTERN = Regex("""resolving (\d+) direct dependenc""")
     private val DOWNLOAD_TOTAL_PATTERN = Regex("""resolved (\d+) artifacts""")
 
@@ -353,9 +363,13 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         val parts = coords.split(":")
         if (parts.size < 3) return
 
+        // FIXME: Destructuring only the first three parts silently drops classifier/type on
+        //  coordinates like `g:a:v:sources` or `g:a:jar:classifier:v`. Handle full Maven GAVCT.
         val (groupId, artifactId, version) = parts
 
-        // Mark Kotlin libraries as internal so the Kotlin plugin recognizes them
+        // TODO: The `org.jetbrains.kotlin`/`org.jetbrains` heuristic will also flag unrelated
+        //  org.jetbrains libraries (annotations, exposed, etc) as Kotlin-internal. Either check
+        //  the artifact id against a known list, or rely on BorneoKotlinDataService alone.
         val isKotlinLib = groupId == "org.jetbrains.kotlin" || groupId == "org.jetbrains"
         val libraryData = LibraryData(BorneoConstants.SYSTEM_ID, coords, isKotlinLib)
 
@@ -421,6 +435,12 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         moduleNode.createChild(ProjectKeys.LIBRARY_DEPENDENCY, libraryDepData)
     }
 
+    // FIXME: `processor` is mapped to COMPILE, but annotation processors should not be on the
+    //  compile classpath — they should be fed to javac via -processorpath. IntelliJ has no
+    //  dedicated DependencyScope for this, so we need to register them through the
+    //  ProcessorConfigProfile API (see JavaCompilerConfiguration) rather than as library deps.
+    // TODO: An unknown scope string silently falls through to COMPILE. Either validate in
+    //  ManifestParser (see TODO there) or warn here once so users can notice typos.
     private fun mapScope(scope: String): DependencyScope = when (scope) {
         "compile" -> DependencyScope.COMPILE
         "runtime" -> DependencyScope.RUNTIME
@@ -439,6 +459,9 @@ class BorneoProjectResolver : ExternalSystemProjectResolver<BorneoExecutionSetti
         }
     }
 
+    // FIXME: cancelTask is a no-op. Track the running borneo Process by ExternalSystemTaskId in
+    //  a concurrent map, and destroyForcibly() it here so users can actually cancel a stuck sync
+    //  from the Build tool window. Currently the Stop button is a lie.
     override fun cancelTask(id: ExternalSystemTaskId, listener: ExternalSystemTaskNotificationListener): Boolean {
         return false
     }

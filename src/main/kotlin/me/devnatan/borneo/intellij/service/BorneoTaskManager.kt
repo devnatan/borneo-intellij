@@ -18,12 +18,17 @@ class BorneoTaskManager : ExternalSystemTaskManager<BorneoExecutionSettings> {
         jvmAgentSetup: String?,
         listener: ExternalSystemTaskNotificationListener
     ) {
+        // TODO: Guard against empty taskNames — currently we'd spawn `borneo` with no args.
+        // TODO: `jvmAgentSetup` is ignored, so Run-with-Coverage / attach-debug-agent before-run
+        //  configurations will not work for Borneo tasks. Thread it into the process env or args.
         val executable = settings?.borneoExecutable ?: "borneo"
         val commands = mutableListOf(executable)
         commands.addAll(taskNames)
 
         listener.onStatusChange(ExternalSystemTaskNotificationEvent(id, "Running: ${commands.joinToString(" ")}"))
 
+        // FIXME: No timeout and no registration for cancellation. A hung `borneo test` blocks
+        //  the IDE's external-system thread and the Stop button below does nothing.
         val process = ProcessBuilder(commands)
             .directory(File(projectPath))
             .redirectErrorStream(true)
@@ -39,6 +44,8 @@ class BorneoTaskManager : ExternalSystemTaskManager<BorneoExecutionSettings> {
         }
     }
 
+    // FIXME: Same as BorneoProjectResolver — cancelTask is a no-op. Track the running Process by
+    //  task id and destroyForcibly() here.
     override fun cancelTask(id: ExternalSystemTaskId, listener: ExternalSystemTaskNotificationListener): Boolean {
         return false
     }
