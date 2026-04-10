@@ -1,11 +1,16 @@
 package me.saiintbrisson.intellij.borneo.run
 
+import com.intellij.execution.DefaultExecutionResult
+import com.intellij.execution.ExecutionResult
+import com.intellij.execution.Executor
 import com.intellij.execution.configurations.CommandLineState
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.KillableColoredProcessHandler
 import com.intellij.execution.process.ProcessHandler
 import com.intellij.execution.process.ProcessTerminatedListener
 import com.intellij.execution.runners.ExecutionEnvironment
+import com.intellij.execution.runners.ProgramRunner
+import com.intellij.execution.ui.ConsoleView
 import me.saiintbrisson.intellij.borneo.settings.BorneoSettings
 
 class BorneoCommandLineState(
@@ -29,5 +34,12 @@ class BorneoCommandLineState(
         val handler = KillableColoredProcessHandler(commandLine)
         ProcessTerminatedListener.attach(handler)
         return handler
+    }
+
+    override fun execute(executor: Executor, runner: ProgramRunner<*>): ExecutionResult {
+        val handler = startProcess()
+        val console: ConsoleView = createConsole(executor)!!
+        console.attachToProcess(handler)
+        return DefaultExecutionResult(console, handler)
     }
 }
