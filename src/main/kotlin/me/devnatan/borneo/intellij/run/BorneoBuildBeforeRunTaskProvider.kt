@@ -50,6 +50,11 @@ class BorneoBuildBeforeRunTaskProvider : BeforeRunTaskProvider<BorneoBuildBefore
             else -> project.basePath ?: return false
         }
 
+        // FIXME: Build output is silently drained and the exception message is swallowed. When
+        //  the before-run build fails, the user sees "Borneo Build failed" with zero diagnostic
+        //  information — no compiler errors, no stderr. Pipe the output into a ConsoleView or at
+        //  least into the Build tool window via BuildContentManager.
+        // TODO: No timeout + no cancellation (same pattern as BorneoTaskManager / ProjectResolver).
         return try {
             val process = ProcessBuilder(executable, "build")
                 .directory(File(workingDir))

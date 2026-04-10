@@ -7,6 +7,10 @@ import com.intellij.openapi.util.Ref
 import com.intellij.psi.PsiElement
 import me.devnatan.borneo.intellij.BorneoConstants
 
+// TODO: BorneoRunProducer, BorneoBuildProducer and BorneoTestProducer are 95% copy-paste. Extract
+//  an abstract `BorneoManifestProducer(commandName, configName, factory)` base class and have the
+//  three concrete producers supply only their factory and command constant. The only meaningful
+//  difference today is the command string.
 class BorneoRunProducer : LazyRunConfigurationProducer<BorneoRunConfiguration>() {
 
     override fun getConfigurationFactory(): ConfigurationFactory =

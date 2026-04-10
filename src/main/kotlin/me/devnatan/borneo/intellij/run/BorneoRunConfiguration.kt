@@ -9,6 +9,10 @@ import com.intellij.openapi.options.SettingsEditor
 import com.intellij.openapi.project.Project
 import org.jdom.Element
 
+// TODO: Override `checkConfiguration()` to validate that workingDirectory exists and contains a
+//  borneo.kdl, that command is one of the known subcommands, and raise
+//  RuntimeConfigurationError so the Run button shows a proper red warning instead of failing at
+//  execute time.
 class BorneoRunConfiguration(
     project: Project,
     factory: ConfigurationFactory,

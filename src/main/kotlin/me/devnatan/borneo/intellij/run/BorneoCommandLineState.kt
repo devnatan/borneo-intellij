@@ -19,6 +19,9 @@ class BorneoCommandLineState(
 ) : CommandLineState(environment) {
 
     override fun startProcess(): ProcessHandler {
+        // TODO: Picking the first linked project is wrong when multiple Borneo projects are
+        //  linked in the same IDE window. Match by `config.workingDirectory` to find the correct
+        //  BorneoProjectSettings.
         val settings = config.project.getService(BorneoSettings::class.java)
         val executable = settings.linkedProjectsSettings.firstOrNull()?.borneoExecutable ?: "borneo"
 
@@ -27,6 +30,9 @@ class BorneoCommandLineState(
             .withCharset(Charsets.UTF_8)
             .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
 
+        // FIXME: Splitting on whitespace breaks any argument that contains spaces, even when the
+        //  user quoted it (e.g. `--jvm-arg "-Xmx 1g"`). Use ParametersListUtil.parse(config.arguments)
+        //  which handles quoting the way every other IntelliJ run configuration does.
         if (config.arguments.isNotBlank()) {
             commandLine.addParameters(config.arguments.split("\\s+".toRegex()))
         }
